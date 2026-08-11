@@ -1,28 +1,61 @@
 # OSRacer 硬件参数
 
+更新日期：2026-08-11
+
 本文是 `osracer_lab` 当前用于 sim2sim、sim2real 和 Jetson 部署的实车参数入口。
-缺失的实测值请按 [实车测量清单](real_car_measurement_checklist.md) 采集；相机、雷达、IMU 外参冲突请按 [外参对齐](extrinsics_alignment.md) 处理。
+当前底盘参数已经确定，不要求再次测量：固件参与速度和里程计算的参数以
+`osrcore/main` 对应 profile 为准，ROS 几何和运行限幅由 Base/OSRacer 维护。
+[实车测量清单](real_car_measurement_checklist.md) 只用于换件、新车型和传感器安装
+标定；相机、雷达、IMU 外参冲突按 [外参对齐](extrinsics_alignment.md) 处理。
 
 ## 参数来源
 
 - 固件权威来源：`https://github.com/osrbot/osrcore`，分支 `main`。
-- ROS 上位机权威来源：`https://github.com/osrbot/osracer/tree/feat-demo`。
-- 不要从 `osracer dev` 或其他分支推导车辆协议和运行参数。
+- 底盘驱动与车型参数权威来源：`https://github.com/osrbot/osracer_base`，分支 `main`。
+- ROS 上位机权威来源：`https://github.com/osrbot/osracer`。
+- 仿真和策略参数由本仓库维护，并通过三仓契约检查防止漂移。
 - 当前固件串口接口：`v <vx_m/s> <steer_deg>`、`stream sync|legacy|off`、`s/m/r/b` 遥测。
 - ROS 侧串口设备和波特率：`/dev/osrbot_base`，`460800`。
 
-## 底盘参数
+## 底盘与模型参数
 
-| 参数 | 当前值 |
+当前参数按权威来源分层维护：
+
+| 参数层 | 当前值 | 权威来源 | 状态 |
+|---|---|---|---|
+| Base `red` 轴距 | `0.285 m` | `osracer_base/config/vehicles/red.yaml` | 当前 ROS 车型值 |
+| Base `red` 速度上限 | `4.64 m/s` | 同上 | 软件上限，不是首次测试速度 |
+| Base `red` 最大转向 | `0.5235987756 rad` | 同上 | 当前 ROS 转向限幅 |
+| Red 轮半径 | `0.0425 m` | `osrcore` Red profile | 固件速度/里程计算权威值 |
+| ROS Description/Race/Sim 轮距 | `0.215 m` | `osracer_description`、`osracer_race`、`osracer_sim` | 当前车型几何值 |
+| Lab 轮距 | `0.215 m` | `hardware_params.py` / URDF / action config | 已对齐当前车型 |
+| Lab 有效轮半径 | `0.0425 m` | `hardware_params.py` / URDF / action config | 已对齐固件与 ROS |
+| Lab 仿真最大速度 | `3.0 m/s` | `hardware_params.py` | 训练动作范围 |
+| Lab 仿真最大转向 | `0.488 rad` | `hardware_params.py` | 训练动作范围 |
+| 初始实车策略限速 | `0.3 m/s` | `hardware_params.py` | 首轮保守部署值 |
+
+当前四仓基础链路统一使用 `0.215 m` 轮距和 `0.0425 m` 有效轮半径。
+`3.0 m/s`、`0.488 rad`、`0.3 m/s` 属于策略动作范围，可以有意低于车型和
+固件上限。
+
+### ROS Race 公开参考值
+
+以下数值是当前车型已经确定并用于算法和辨识流程的公开参数：
+
+| 参数 | 当前参考值 |
 |---|---:|
-| 轴距 | `0.285 m` |
-| 后轮距 | `0.235 m` |
-| 仿真轮半径 | `0.050 m` |
-| 仿真最大速度 | `3.0 m/s` |
-| 仿真最大转向 | `0.488 rad` |
-| 初始实车限速 | `0.3 m/s` |
+| 质量 | `3.2 kg` |
+| 差速器齿数 | `40T / 13T` |
+| 主传动齿数 | `48T / 14T` |
+| 总减速比 | `10.55:1` |
+| 电机空载转速 | `11000 RPM` |
+| 编码器参考 | `1024` 线、单倍频 |
+| 理论空载最高速度 | `4.64 m/s` |
+| 最小转弯半径 | `0.50 m` |
 
-`0.488 rad` 是当前仿真动作范围。ROS bridge 的转向限幅是 `30 deg`，实车部署策略时应保持在 `0.488 rad` 或更低，直到真实舵机范围完成测量。
+轮半径、减速比和编码器 PPR 必须继续与 `osrcore` Red profile 一致。只有硬件
+变更或建立新车型时，才按 [实车测量清单](real_car_measurement_checklist.md)
+重新留证并更新这些值。
 
 ## 相机
 
@@ -79,7 +112,7 @@
 
 ## 实车运行接口
 
-这些值来自 `osracer feat-demo` 上位机代码和 `osrcore` 固件协议：
+这些值来自 `osracer/main` 上位机代码和 `osrcore` 固件协议：
 
 | 参数 | 当前值 |
 |---|---|
@@ -89,8 +122,9 @@
 | 串口波特率 | `460800` |
 | 控制协议 | `v <speed_mps> <steering_deg>` |
 | 指令看门狗 | `0.5 s` |
-| 固件版本查询超时 | `0.8 s` |
+| 固件版本查询超时 | `0.3 s` |
 | 固件版本查询 | `fw version`，ROS 启动时打印 `OSRCORE ProjectVer` |
+| Base `red` Profile | 轴距 `0.285 m`，速度上限 `4.64 m/s`，最大转向 `0.5235987756 rad` |
 | Ackermann topic | `/ackermann_cmd` |
 | Twist topic | `/cmd_vel` |
 | 里程计 topic | `/odometry/filtered` |
@@ -99,41 +133,28 @@
 | 遥控 topic | `/rc_data` |
 | IMU 串口帧 | `i qx qy qz qw ax ay az gx gy gz` |
 | Odom 串口帧 | `o px py pz vx vy vz yaw` |
+| 电池显示映射 | `10.8-12.6 V` 映射为 `0-100%`，只用于 ROS 显示 |
 
-bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 `max_steering_angle_deg=30.0` 限幅后，发送给固件时转换为角度。
+bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 Base profile 的 `max_steering_angle=0.5235987756 rad` 限幅后，发送给固件时转换为角度。
 
-## 固件控制参数
+电池电压值来自固件遥测；Base 的 `10.8-12.6 V` 只计算
+`sensor_msgs/BatteryState.percentage`，不定义电池化学体系，也不修改固件低压保护。
 
-从本地只读 `osrcore` `729a6c2` 读取到的补充值：
+## 公开固件契约
 
-| 模块 | 参数 | 当前值 |
-|---|---|---:|
-| 编码器 | A/B GPIO | `3 / 9` |
-| 编码器 | PPR | `1024` |
-| 编码器 | 减速比 | `10.55` |
-| 编码器 | 固件轮半径 | `0.0425 m` |
-| 编码器 | 速度计算周期 | `20 ms` |
-| 速度 PID | `kp / ki / kd` | `425.0 / 8.4 / 20.6` |
-| 速度 PID | 控制周期 | `20 ms` |
-| 速度 PID | 死区 | `0.05 m/s` |
-| 速度限制 | 前进 / 后退 | `+6.0 / -6.0 m/s` |
-| 油门 PWM | `min / neutral / max` | `1000 / 1500 / 2000 us` |
-| 转向 PWM | `min / center / max` | `1000 / 1500 / 2000 us` |
-| 转向 | 固件最大转向 | `30 deg` |
-| 转向 | 默认 trim / 范围 | `0 deg`, `-5..5 deg` |
-| SBUS | 波特率 / 格式 | `100000`, `8E2 inverted Futaba SBUS` |
-| SBUS | 通道范围 | `240..1810` |
-| SBUS | CH0 / CH2 / CH6 / CH7 | 转向 / 油门 / 控制模式 / 速度模式 |
-| SBUS | 低速模式 | `15%` 比例 |
-| IMU | 型号 / 地址 | `QMI8658`, `0x6B` |
-| IMU | 加速度 / 陀螺仪量程 | `+-4 g`, `+-1024 dps` |
-| IMU | ODR / 平均采样 | `1000 Hz`, `5 samples` |
-| IMU 加热 | 目标 / 预热 / 稳定 | `56 C / 38 C / 54 C` |
-| 电池 | 低压 / 恢复 | `10.8 V / 11.1 V` |
-| 遥测 | sync / IMU / odom / mag / RC / battery | `5 / 5 / 20 / 50 / 100 / 2000 ms` |
-| 安全 | 串口指令超时 | `500 ms` |
+公开仓库只记录 ROS 集成所需的脱敏契约，权威文件是 Base 的
+`test/fixtures/proto_1_1/firmware_contract.json`：
 
-不要直接把 Isaac Lab 的 `wheel_radius_m=0.050` 改成固件编码器半径 `0.0425 m`。这两个值当前代表的含义还没统一，必须先测量带负载轮胎半径，并决定它用于编码器里程计、碰撞几何，还是两者都用。
+| 项 | 公开值 |
+|---|---|
+| 契约 schema | `1` |
+| 协议 | `1.1` |
+| 控制命令 | `v` |
+| 线速度单位 | `m/s` |
+| 转角单位 | `deg` |
+| Profile | `blue / neo / red`，均为 `profile_schema=1` |
+
+固件源码、引脚、硬件标识、NVS 布局、控制器增益、标定值和硬限制均不进入公开 Lab。仿真轮径等模型参数必须来自公开 ROS profile 或实车测量，不能从私有固件常量反向补录。
 
 ## 传感器外参
 
@@ -147,16 +168,12 @@ bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 `max
 
 实测安装位置或统一生成的 robot description 必须成为唯一来源，不能同时按 URDF 和 static TF 做相机、雷达、IMU 的 sim2real 标定。
 
-## 仍需补充
+## 仍需单独标定或记录
 
-| 类别 | 需要补充的实测值 |
+| 类别 | 仍需记录的安装或运行数据 |
 |---|---|
-| 整车质量 | 带电池、Jetson、相机、雷达和线束的总质量 |
-| 几何 | 前轮距、轮胎宽度、确认后的轮半径、传感器安装位置 |
-| 重量分布 | 前后轴重量分布或主要部件位置 |
-| 转向 | 左右最大转角、舵机单位、零点、响应时间、死区 |
-| 电机 / ESC | 电机 KV 或额定转速、电池电压、最大速度、最小稳定速度、油门死区、加减速延迟 |
-| 编码器 / 里程计 | 编码器每圈 tick、安装位置、odom 是否纯固件或上位机融合 |
+| 单车标定 | 转向零点、里程计比例、轮胎磨损或换件记录 |
+| 运行边界 | 最大/最低稳定速度、油门死区、加减速和制动响应 |
 | IMU | 型号、频率、量程、磁力计、坐标系对齐 |
 | 外参 | 相机、雷达、IMU 相对 `base_link` 的 `xyz + rpy` |
 | 时序 | 串口延迟、传感器时间戳来源、时钟同步方式 |
@@ -172,7 +189,9 @@ bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 `max
 参数一致性检查：
 
 ```bash
-python3 scripts/check_runtime_contract.py --osracer-root /home/osrbot/Desktop/osracer/osracer
+python3 scripts/check_runtime_contract.py \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base
 scripts/validate_osracer_lab.sh sim-sensor-contract
 ```
 
@@ -180,6 +199,7 @@ scripts/validate_osracer_lab.sh sim-sensor-contract
 
 ```bash
 python3 scripts/check_runtime_contract.py \
-  --osracer-root /home/osrbot/Desktop/osracer/osracer \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base \
   --strict-extrinsics
 ```

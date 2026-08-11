@@ -1,32 +1,50 @@
-# OSRacer Isaac Lab
+# OSRacer Lab
 
-`osracer_lab` 是 OSRacer 阿克曼车的 Isaac Lab 训练、sim2sim、sim2real 和 Jetson 部署准备仓库。
+`osracer_lab` contains OSRacer Isaac Lab training, Sim2Sim, Sim2Real, policy
+runtime, and Jetson measurement utilities.
 
-它不替代底层固件和 ROS 上位机，而是负责训练、导出、离线验证、实车参数整理和部署包准备。
+## Repository Boundaries
 
-| 层 | 仓库 | 用途 |
-|---|---|---|
-| 固件 | [`osrbot/osrcore`](https://github.com/osrbot/osrcore) | ESP32 底盘控制、IMU、编码器、串口协议 |
-| ROS 上位机 | [`osrbot/osracer`](https://github.com/osrbot/osracer/tree/feat-demo) `feat-demo` | Jetson 运行时、传感器、策略推理、实车工具 |
-| Isaac Lab | [`osrbot/osracer_lab`](https://github.com/osrbot/osracer_lab) | 训练、导出、sim2sim、sim2real 检查 |
+| Layer | Repository | Responsibility |
+| --- | --- | --- |
+| Firmware | [`osrbot/osrcore`](https://github.com/osrbot/osrcore) | ESP32 control, profiles, protocol |
+| Chassis | [`osrbot/osracer_base`](https://github.com/osrbot/osracer_base) | ROS 2 chassis driver and vehicle parameters |
+| ROS integration | [`osrbot/osracer`](https://github.com/osrbot/osracer) | Bringup, SLAM, navigation, simulation, examples |
+| Advanced development | [`osrbot/osracer_lab`](https://github.com/osrbot/osracer_lab) | Isaac, policies, Jetson, Sim2Real |
 
-## 文档
+Firmware source and the Base chassis driver are not duplicated here. The public
+firmware boundary contains only protocol, command units, and profile schema;
+private implementation and product-control constants stay outside this repo.
 
-文档站使用 VitePress：
+The approved vehicle specification is the physical source of truth. Values
+repeated below for ROS or simulation are checked runtime projections, not
+independent alternatives.
 
-- 在线地址：`https://osrbot.github.io/osracer_lab/`
-- 中文入口：[`docs/index.md`](docs/index.md)
-- 英文入口：[`docs/en/index.md`](docs/en/index.md)
-- 新手入口：[`docs/getting-started.md`](docs/getting-started.md)
+The maintained dependency chain is one-way:
 
-本地预览：
+1. `osrcore/main` owns firmware profiles, Proto 1.1, and effective
+   speed/odometry parameters.
+2. `osracer_base/main` owns the sanitized host contract, ROS chassis driver,
+   and ROS vehicle profiles.
+3. `osracer/main` pins an exact Base commit and owns bringup plus public
+   Description/Race/Sim geometry.
+4. `osracer_lab/main` consumes those public interfaces and validates its
+   simulation/runtime model against all three upstream repositories.
 
-```bash
-npm install
-npm run docs:dev
+## Layout
+
+```text
+source/osracer_lab_assets/      Robot assets and shared hardware parameters
+source/osracer_lab_tasks/       Isaac Lab tasks and MDP components
+source/osracer_lab_rl/          RSL-RL integration
+ros/osracer_lab_runtime/        ROS 2 policy inference and observation recorder
+scripts/jetson/                 Jetson environment, sensor, and measurement tools
+scripts/policy/                 Replay, TensorRT, benchmark, deployment verification
+scripts/                        Training, export, contracts, calibration, Sim2Real
+docs/                           Bilingual VitePress documentation
 ```
 
-## 快速开始
+## Install
 
 ```bash
 mkdir -p ~/osracer_ws
@@ -37,40 +55,29 @@ cd ~/rlgpu_ws/IsaacLab
 ./isaaclab.sh -p -m pip install -e ~/osracer_ws/osracer_lab/source/osracer_lab_assets
 ./isaaclab.sh -p -m pip install -e ~/osracer_ws/osracer_lab/source/osracer_lab_tasks
 ./isaaclab.sh -p -m pip install -e ~/osracer_ws/osracer_lab/source/osracer_lab_rl
-
-cd ~/osracer_ws/osracer_lab
-scripts/validate_osracer_lab.sh static
-scripts/validate_osracer_lab.sh source-authority-snapshot
-scripts/validate_osracer_lab.sh runtime-contract
 ```
 
-最小 smoke test：
+Build the optional 14-value state-policy ROS 2 runtime in a ROS workspace:
 
 ```bash
-~/rlgpu_ws/IsaacLab/isaaclab.sh -p scripts/train_osracer_drift.py \
-  --headless --num_envs 64 --max_iterations 2
+cd ~/osracer_ws
+colcon build --symlink-install --packages-select osracer_lab_runtime
+source install/setup.bash
 ```
 
-## 任务
-
-| Gym ID | 说明 |
-|---|---|
-| `Isaac-OSRacerDriftRL-v0` | 无视觉漂移 / 控制训练 |
-| `Isaac-OSRacerVisualRL-v0` | 带相机输入的视觉策略训练 |
-
-## 推荐训练基线
+## Training
 
 ```bash
-# RTX 4080 SUPER 上的 drift baseline
 ~/rlgpu_ws/IsaacLab/isaaclab.sh -p scripts/train_osracer_drift.py \
   --headless --num_envs 2048 --max_iterations 2000
-
-# visual baseline
-~/rlgpu_ws/IsaacLab/isaaclab.sh -p scripts/train_osracer_drift.py \
-  --task Isaac-OSRacerVisualRL-v0 --headless --num_envs 256
 ```
 
-导出部署候选 checkpoint：
+Available tasks:
+
+- `Isaac-OSRacerDriftRL-v0`
+- `Isaac-OSRacerVisualRL-v0`
+
+Export a deployment candidate:
 
 ```bash
 ~/rlgpu_ws/IsaacLab/isaaclab.sh -p scripts/export_osracer_policy.py \
@@ -79,39 +86,32 @@ scripts/validate_osracer_lab.sh runtime-contract
   --checkpoint logs/rsl_rl/osracer_visual/<run>/model_1999.pt
 ```
 
-`Isaac-OSRacerDriftRL-v0` 仍是 sim-only 基线；如需导出仿真研究 artifact，必须额外加 `--allow-sim-only-observations`。
-
-## 实车运行接口
-
-| 项 | 当前值 |
-|---|---|
-| Jetson 运行环境 | JetPack 6.x / Ubuntu 22.04 / ROS 2 Humble |
-| 串口设备 | `/dev/osrbot_base` |
-| 串口波特率 | `460800` |
-| 控制命令 | `v <speed_mps> <steering_deg>` |
-| 默认遥测 | `stream sync`, `s/m/r/b` |
-| 同步帧 | `s px py pz vx vy vz yaw qx qy qz qw ax ay az gx gy gz` |
-| 固件版本 | ROS 启动时查询 `fw version` 并打印 `OSRCORE ProjectVer` |
-
-在 [实车参数填写表](docs/real_car_parameter_fill_sheet.md) 的缺失项补齐、sim2real readiness 检查通过之前，不要把训练好的策略视为可直接上车。
-
-## 目录
-
-```text
-source/osracer_lab_assets/      机器人 URDF、mesh、USD、ArticulationCfg
-source/osracer_lab_tasks/       任务环境和 MDP 模块
-source/osracer_lab_rl/          RSL-RL 启动辅助
-scripts/                        训练、导出、验证、sim2real 工具
-docs/                           VitePress 文档站和参考文档
-```
-
-## 验证
+## Runtime Contract
 
 ```bash
-scripts/validate_osracer_lab.sh static
+export OSRCORE_ROOT=/path/to/osrcore-main
+export OSRACER_BASE_ROOT=/path/to/osracer_base-main
+export OSRACER_ROOT=/path/to/osracer-main
+
+scripts/validate_osracer_lab.sh source-authority
 scripts/validate_osracer_lab.sh source-authority-snapshot
 scripts/validate_osracer_lab.sh runtime-contract
-scripts/validate_osracer_lab.sh measurement-gap
-scripts/validate_osracer_lab.sh sim2real-readiness
+scripts/validate_osracer_lab.sh policy-observation-contract \
+  --task Isaac-OSRacerVisualRL-v0
+```
+
+## Documentation
+
+- Site: <https://osrbot.github.io/osracer_lab/>
+- Chinese: [`docs/index.md`](docs/index.md)
+- English: [`docs/en/index.md`](docs/en/index.md)
+
+```bash
+npm ci
 npm run docs:build
 ```
+
+The included runtime does not implement the visual policy's camera tensor
+preprocessing. Installation-specific extrinsics, camera calibration, timing,
+and a matching visual preprocessor remain required before a policy is treated
+as calibrated for closed-loop Sim2Real.

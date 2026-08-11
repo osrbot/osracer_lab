@@ -1,6 +1,6 @@
 # OSRacer 传感器外参对齐
 
-当前 `osracer feat-demo` 中，URDF 和 static TF 对相机、雷达、IMU 的安装位置描述不一致。这个问题必须先解决，否则视觉、雷达、IMU 的 sim2real 标定没有统一坐标基准。
+当前 `osracer/main` 中，URDF 和 static TF 对相机、雷达、IMU 的安装位置描述不一致。这个问题必须先解决，否则视觉、雷达、IMU 的 sim2real 标定没有统一坐标基准。
 
 ## 当前冲突
 
@@ -65,6 +65,7 @@ ros2 topic echo --once /imu/data/header
 ```bash
 scripts/validate_osracer_lab.sh runtime-contract
 python3 scripts/check_runtime_contract.py \
-  --osracer-root /home/osrbot/Desktop/osracer/osracer \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base \
   --strict-extrinsics
 ```

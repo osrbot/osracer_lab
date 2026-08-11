@@ -49,8 +49,8 @@ OSRACER_ACTUATOR_CFG = {
 }
 
 OSRACER_INIT_STATE = ArticulationCfg.InitialStateCfg(
-    # Rear wheel joint ~0.100m below base_link; ~0.050m wheel radius -> contact at 0.050m.
-    # Spawn at 0.10m for clearance.
+    # The confirmed effective rolling radius is 0.0425m. Spawn at 0.10m so the
+    # imported CAD asset starts clear of the ground while physics settles.
     pos=(0.0, 0.0, 0.10),
     joint_pos={
         "left_steering_hinge_joint": 0.0,

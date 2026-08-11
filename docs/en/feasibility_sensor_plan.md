@@ -144,7 +144,10 @@ Success criteria:
 - Offline replay can generate policy inputs.
 - Perception and policy forward pass can run without connecting actuators.
 
-ROS-side recorder and replay should live in `osracer feat-demo`; `osracer_lab` should keep the contracts, checks, and training-side adaptation.
+ROS observation recording, policy replay, and Jetson verification now belong to
+`osracer_lab`: ROS nodes live under `ros/osracer_lab_runtime`, with supporting
+tools under `scripts/policy/` and `scripts/jetson/`. `osracer/main` provides the
+generic chassis, sensor, SLAM, and navigation integration surfaces.
 
 ### M3: LiDAR Safety Layer
 

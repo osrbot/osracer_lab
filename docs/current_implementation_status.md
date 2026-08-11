@@ -1,133 +1,87 @@
-# OSRacer Isaac / Jetson 当前实现状态
+# 当前实现状态
 
-日期：2026-06-24
+更新日期：2026-08-11
 
-本文记录 `osracer_lab`、`osracer feat-demo` 和 `osrcore` 当前已经实现和验证的内容。它不是推送授权；每次推送前仍必须重新检查本地 git 状态。
+## 仓库职责
 
-## 当前仓库状态
+| 仓库 | 主线职责 |
+| --- | --- |
+| `osrcore/main` | ESP32 固件、车型 Profile、串口协议与底层控制 |
+| `osracer_base/main` | ROS 2 底盘驱动、公共协议适配与车型运行参数 |
+| `osracer/main` | ROS bringup、SLAM、导航、仿真和示例功能包 |
+| `osracer_lab/main` | Isaac Lab、Sim2Sim、Sim2Real、策略运行和 Jetson 测量工具 |
 
-| 仓库 | 分支 | 状态 |
-|---|---|---|
-| `osracer_lab` | `main` | 公开仓库，已接入 VitePress 文档站 |
-| `osrcore` | `main` | 参数快照基于 `729a6c2` |
-| `osracer` | `feat-demo` | 参数快照基于 `a901398` |
+`osracer_lab` 不包含固件源码，也不复制 Base 底盘驱动。策略推理和
+observation 记录由本仓库的 `ros/osracer_lab_runtime` 提供。
 
-## `osracer_lab` 已实现
+## 上游主线快照
 
-- 策略导出：`scripts/export_osracer_policy.py`
-- 硬件参数源：`source/osracer_lab_assets/osracer_lab_assets/hardware_params.py`
-- 硬件参数 JSON 导出：`scripts/export_hardware_params.py`
-- AR0234 相机配置辅助函数：`ar0234_pinhole_camera_cfg()`
-- 25m 雷达平面扫描配置：`lidar_25m_planar_scan_cfg()`
-- 仿真传感器接口一致性检查：`scripts/check_sim_sensor_contract.py`
-- MuJoCo 运动学 sim2sim smoke：`scripts/mujoco_sim2sim_smoke.py`
-- observation replay 到 MuJoCo：`scripts/run_sim2real_replay_pipeline.py`
-- `osrcore` 和 `osracer feat-demo` 来源检查：`scripts/check_source_authority.py`
-- 来源快照：`docs/source_authority_snapshot.json`
-- 来源快照生成与校验：
-  - `scripts/create_source_authority_snapshot.py`
-  - `scripts/verify_source_authority_snapshot.py`
-- 运行时接口一致性检查：`scripts/check_runtime_contract.py`
-- sim2real readiness 汇总：`scripts/sim2real_readiness.py`
-- 实车测量模板和校验：
-  - `docs/real_car_measurements.template.json`
-  - `scripts/validate_real_measurements.py`
-  - `scripts/measurement_gap_report.py`
-  - `scripts/check_measurement_consistency.py`
-- 实车测量包和导入工具：
-  - `scripts/create_measurement_pack.py`
-  - `scripts/import_sensor_preflight_measurements.py`
-  - `scripts/import_serial_latency_measurement.py`
-  - `scripts/import_camera_info_calibration.py`
-  - `scripts/import_measurement_session.py`
-- 标定与 review pack：
-  - `scripts/apply_sensor_extrinsics.py`
-  - `scripts/plan_calibration_updates.py`
-  - `scripts/export_measured_overlay.py`
-  - `scripts/check_camera_calibration_overlay.py`
-  - `scripts/create_calibration_review_pack.py`
-  - `scripts/verify_calibration_review_pack.py`
-- Jetson 部署包生成：`scripts/package_jetson_deployment.py`
-- VitePress 文档站：
-  - `package.json`
-  - `docs/.vitepress/config.mts`
-  - `docs/index.md`
-  - `docs/en/index.md`
+| 仓库 | Commit |
+| --- | --- |
+| `osrcore` | `17aa6e0a367f5734c4815d3d3b10c75b0b009116` |
+| `osracer_base` | `0168b53dbd0b7d171bf45927cb24d5eacdf7cdc5` |
+| `osracer` | `72407a6a157f54ebb63ced09d33a40eac0f0a2c4` |
 
-## `osracer feat-demo` 已实现
+机器可读事实保存在 `docs/source_authority_snapshot.json`。该文件记录所选
+主线提交及其生成时的 `dirty` 状态，不代表自动发布或推送授权。
 
-这些功能在 ROS 上位机仓库中维护，`osracer_lab` 只做接口和参数核对：
+`osracer_lab` 不在自身文档中嵌入会因本次提交立即过期的 self-SHA；当前 Lab
+基线就是包含本文件的提交。
 
-- TorchScript 推理节点和 `/ackermann_cmd` launch 路径
-- 实车 observation 记录器
-- CSV 策略 replay：`tools/policy_replay_csv.py`
-- replay summary gate：`tools/policy_replay_summary.py`
-- Jetson 预检查：`tools/jetson_preflight.sh`
-- Jetson 环境报告：`tools/jetson_environment_report.py`
-- Jetson measurement session：`tools/jetson_measurement_session.sh`
-- 实车 readiness 检查：`tools/real_car_readiness_check.sh`
-- Jetson runtime monitor 和 summary
-- 部署包校验：`tools/verify_jetson_deployment.py`
-- TensorRT 构建和性能 profiling 辅助工具
-- 首车 runbook、go/no-go gate 和 evidence pack
+## 已实现能力
 
-## 已验证命令
+- Isaac Lab 训练、导出和仿真传感器契约检查。
+- MuJoCo Sim2Sim 和实车 observation 离线 replay。
+- 独立的 14 维状态策略 ROS 2 包 `osracer_lab_runtime`：
+  - `policy_inference`
+  - `policy_observation_recorder`
+- Jetson 环境、传感器、时延和 measurement session 工具：
+  `scripts/jetson/`。
+- 策略 replay、TensorRT 构建、性能检查和部署包校验：
+  `scripts/policy/`。
+- 三仓来源检查、运行契约检查、参数测量导入、标定 review pack 和
+  Sim2Real readiness 检查。
 
-`osracer_lab` 侧常用验证：
+已删除的旧 first-drive gate、runtime monitor 和重复 preflight 不再是受控
+接口；实车验收由项目测试方案直接记录，不在仓库中维护重复证据框架。
+
+## 当前契约
+
+- 固件协议：`Proto 1.1`。
+- ROS 串口：`/dev/osrbot_base`，`460800` baud。
+- Base Profile：`red`，schema `1`，轴距 `0.285 m`。
+- Base 最大转角：`0.5235987756 rad`。
+- 策略实车初始限幅：`0.3 m/s`、`0.488 rad`。
+- 策略输入话题：`/odometry/filtered`、`/imu_filter`。
+- 策略输出话题：`/ackermann_cmd`。
+- CameraInfo 默认话题：`/rgb/camera_info`。
+
+## 验证
+
+使用三个干净主线工作树：
 
 ```bash
+export OSRCORE_ROOT=/path/to/osrcore-main
+export OSRACER_BASE_ROOT=/path/to/osracer_base-main
+export OSRACER_ROOT=/path/to/osracer-main
+
+scripts/validate_osracer_lab.sh static
 scripts/validate_osracer_lab.sh source-authority
 scripts/validate_osracer_lab.sh source-authority-snapshot
 scripts/validate_osracer_lab.sh runtime-contract
-scripts/validate_osracer_lab.sh measurement-gap
-scripts/validate_osracer_lab.sh measurement-consistency
-scripts/validate_osracer_lab.sh sim2real-readiness
-scripts/validate_osracer_lab.sh calibration-plan
-scripts/validate_osracer_lab.sh measured-overlay
-scripts/validate_osracer_lab.sh camera-calibration-overlay
-python3 scripts/export_hardware_params.py --output /tmp/osracer_hardware_params.json
-python3 scripts/mujoco_sim2sim_smoke.py --xml-out /tmp/osracer_overlay_smoke.xml
-```
-
-VitePress 文档验证：
-
-```bash
-npm ci
+scripts/validate_osracer_lab.sh policy-observation-contract \
+  --task Isaac-OSRacerVisualRL-v0
 npm run docs:build
 ```
 
-## 当前 readiness 结果
+## 尚未闭环
 
-`scripts/validate_osracer_lab.sh sim2real-readiness` 当前预期仍会失败：
+- URDF 与 static TF 中的相机、雷达和 IMU 外参仍不一致。
+- 当前 ROS 2 推理节点不实现视觉策略的相机 tensor 预处理。
+- `docs/real_car_measurements.json` 只在换件、新车型或重新安装传感器时生成，
+  不作为当前底盘参数再次确认的门槛。
+- Isaac Lab 训练、TensorRT 构建和 ROS 2 节点运行仍须在对应 GPU/Jetson
+  环境验证；macOS 静态检查不能替代硬件验收。
 
-```text
-sim2real_readiness: fail
-[PASS] runtime_contract
-[FAIL] strict_extrinsics
-[FAIL] measured_sensor_extrinsics_applied
-[FAIL] required_real_measurements
-```
-
-这是正常状态。当前代码适合离线 replay 和保守首车准备，还不能视为完成标定的闭环 sim2real。
-
-## 标定闭环前阻塞项
-
-1. 统一 `base_link -> camera_link`、`base_link -> laser`、`base_link -> imu_link` 的来源。
-2. 从 `docs/real_car_measurements.template.json` 复制并填写 `docs/real_car_measurements.json`。
-3. 通过 `scripts/validate_osracer_lab.sh real-measurements`。
-4. 在实际 Orin Nano Super 8GB 上确认 ROS 2、`ackermann_msgs`、Torch / ONNX / TensorRT 运行时。
-5. 采集实车被动 observation。
-6. 用导出的策略 replay 实车 observation。
-7. 用同一 observation 跑 MuJoCo action replay。
-8. 先架空低速闭环，再落地低速测试。
-
-## 推送前提醒
-
-```bash
-git status --short --branch
-git diff --check
-rg -n "<team-sensitive-patterns>" .
-npm run docs:build
-```
-
-没有用户明确确认，不要推送任何仓库。
+当前底盘模型已经使用确认值：`0.285 m` 轴距、`0.215 m` 轮距和
+`0.0425 m` 有效轮半径；只有车型、轮胎或机械结构变化时才重新标定。

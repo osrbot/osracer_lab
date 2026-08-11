@@ -97,7 +97,7 @@ def build_plan(measurements):
             "MEASUREMENTS_FILE=docs/real_car_measurements.json scripts/validate_osracer_lab.sh sensor-extrinsics-check",
             "MEASUREMENTS_FILE=docs/real_car_measurements.json scripts/validate_osracer_lab.sh sensor-extrinsics-write",
             "scripts/validate_osracer_lab.sh runtime-contract",
-            "python3 scripts/check_runtime_contract.py --osracer-root /home/osrbot/Desktop/osracer/osracer --strict-extrinsics",
+            "python3 scripts/check_runtime_contract.py --osracer-root /path/to/osracer --osracer-base-root /path/to/osracer_base --strict-extrinsics",
         ],
     }
 

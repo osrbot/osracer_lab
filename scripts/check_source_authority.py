@@ -1,120 +1,123 @@
 #!/usr/bin/env python3
-"""Check OSRacer source-of-truth repositories and protocol assumptions."""
+"""Check the three OSRacer source-of-truth repositories."""
 
 import argparse
+import json
 import subprocess
-import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
 
-EXPECTED_OSRACER_BRANCH = "feat-demo"
-EXPECTED_OSRACER_REMOTE = "osrbot/osracer"
-EXPECTED_FIRMWARE_REMOTE = "osrbot/osrcore"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+EXPECTED_REMOTES = {
+    "osrcore": "osrbot/osrcore",
+    "osracer_base": "osrbot/osracer_base",
+    "osracer": "osrbot/osracer",
+}
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Check OSRacer source authority assumptions.")
-    parser.add_argument(
-        "--osracer-root",
-        default=str(REPO_ROOT.parent / "osracer"),
-        help="Path to ROS upper-computer osracer repo",
-    )
-    parser.add_argument(
-        "--osrcore-root",
-        default=str(REPO_ROOT.parent / "osrcore"),
-        help="Path to osrbot/osrcore firmware repo for direct firmware protocol checks",
-    )
-    parser.add_argument("--strict-osrcore", action="store_true", help="Fail when --osrcore-root is missing or invalid")
+    parser.add_argument("--osrcore-root", default=str(REPO_ROOT.parent / "osrcore"))
+    parser.add_argument("--osracer-base-root", default=str(REPO_ROOT.parent / "osracer_base"))
+    parser.add_argument("--osracer-root", default=str(REPO_ROOT.parent / "osracer"))
     return parser.parse_args()
 
 
 def run_git(repo, *args):
-    return subprocess.check_output(["git", "-C", str(repo), *args], text=True, stderr=subprocess.STDOUT).strip()
+    return subprocess.check_output(
+        ["git", "-C", str(repo), *args], text=True, stderr=subprocess.STDOUT
+    ).strip()
 
 
 def read_text(path):
     if not path.is_file():
         raise FileNotFoundError(path)
-    return path.read_text(errors="replace")
+    return path.read_text(encoding="utf-8", errors="replace")
 
 
 def check(condition, label, failures, detail=""):
-    if condition:
-        print(f"[OK] {label}{': ' + detail if detail else ''}")
-    else:
-        print(f"[FAIL] {label}{': ' + detail if detail else ''}")
+    prefix = "OK" if condition else "FAIL"
+    print(f"[{prefix}] {label}{': ' + detail if detail else ''}")
+    if not condition:
         failures.append(label)
 
 
-def warn(label, detail=""):
-    print(f"[WARN] {label}{': ' + detail if detail else ''}")
-
-
-def remote_mentions(repo, expected):
+def check_repo(label, root, failures):
+    root = Path(root).resolve()
     try:
-        remotes = run_git(repo, "remote", "-v")
-    except subprocess.CalledProcessError:
-        return False, ""
-    return expected in remotes, remotes
-
-
-def check_osracer(osracer_root, failures):
-    osracer_root = Path(osracer_root)
-    check((osracer_root / ".git").exists(), "osracer_repo_exists", failures, str(osracer_root))
-    if failures and failures[-1] == "osracer_repo_exists":
-        return
-
-    try:
-        branch = run_git(osracer_root, "branch", "--show-current")
-    except subprocess.CalledProcessError as exc:
-        check(False, "osracer_git_branch", failures, exc.output.strip())
-        branch = ""
-    check(branch == EXPECTED_OSRACER_BRANCH, "osracer_branch_is_feat_demo", failures, branch)
-
-    ok_remote, remotes = remote_mentions(osracer_root, EXPECTED_OSRACER_REMOTE)
-    check(ok_remote, "osracer_remote_is_osrbot_osracer", failures, remotes.splitlines()[0] if remotes else "")
-
-    launch = read_text(osracer_root / "osracer_bringup/launch/chassis_ackermann.launch.py")
-    bridge = read_text(osracer_root / "osracer_bringup/script/chassis_ackermann.py")
-    readme = read_text(osracer_root / "README.md")
-    combined = launch + "\n" + bridge + "\n" + readme
-    check("/dev/osrbot_base" in combined, "osracer_serial_device_contract", failures, "/dev/osrbot_base")
-    check("460800" in combined, "osracer_serial_baud_contract", failures, "460800")
-    check("stream sync" in combined, "osracer_stream_sync_contract_documented", failures)
-    check("s/m/r/b" in combined, "osracer_sync_frames_contract_documented", failures)
-    check('command = f"v {speed:.3f} {steering_angle_deg:.2f}' in bridge, "osracer_writes_osrcore_v_command", failures)
-    check("steering_angle_deg = math.degrees(steering_angle_rad)" in bridge, "osracer_converts_steering_rad_to_deg", failures)
-
-
-def check_osrcore(osrcore_root, failures, strict):
-    osrcore_root = Path(osrcore_root)
-    if not (osrcore_root / ".git").exists():
-        if strict:
-            check(False, "osrcore_repo_exists", failures, str(osrcore_root))
-        else:
-            warn("osrcore_repo_missing", str(osrcore_root))
-        return
-
-    ok_remote, remotes = remote_mentions(osrcore_root, EXPECTED_FIRMWARE_REMOTE)
-    check(ok_remote, "osrcore_remote_is_osrbot_osrcore", failures, remotes.splitlines()[0] if remotes else "")
-    protocol = read_text(osrcore_root / "docs/serial_protocol.md")
-    serial_cmd = read_text(osrcore_root / "main/serial_cmd.cpp")
-    combined = protocol + "\n" + serial_cmd
-    check("v <vx_m/s> <steer_deg>" in protocol, "osrcore_v_command_contract", failures)
-    check("stream sync|legacy|off" in combined, "osrcore_stream_contract", failures)
-    check("s px py pz vx vy vz yaw qx qy qz qw ax ay az gx gy gz" in protocol, "osrcore_sync_frame_contract", failures)
-    check("sn get" in combined, "osrcore_sn_get_contract", failures)
-    check("500 ms" in protocol, "osrcore_serial_watchdog_contract", failures)
+        inside = run_git(root, "rev-parse", "--is-inside-work-tree") == "true"
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        inside = False
+    check(inside, f"{label}_repo_exists", failures, str(root))
+    if not inside:
+        return None
+    remote = run_git(root, "remote", "get-url", "origin")
+    check(EXPECTED_REMOTES[label] in remote, f"{label}_remote", failures, remote)
+    branch = run_git(root, "branch", "--show-current")
+    check(branch in ("", "main"), f"{label}_main_or_detached_main", failures, branch or "detached")
+    return root
 
 
 def main():
     args = parse_args()
     failures = []
-    check_osracer(args.osracer_root, failures)
-    check_osrcore(args.osrcore_root, failures, args.strict_osrcore)
+    osrcore = check_repo("osrcore", args.osrcore_root, failures)
+    base = check_repo("osracer_base", args.osracer_base_root, failures)
+    osracer = check_repo("osracer", args.osracer_root, failures)
+    if not all((osrcore, base, osracer)):
+        return 1
+
+    protocol = read_text(osrcore / "docs/serial_protocol.md")
+    serial_cmd = read_text(osrcore / "main/serial_cmd.cpp")
+    firmware_text = protocol + "\n" + serial_cmd
+    check("v <vx_m/s> <steer_deg>" in protocol, "osrcore_v_command", failures)
+    check("stream sync|legacy|off" in firmware_text, "osrcore_stream_modes", failures)
+    check("s px py pz vx vy vz yaw qx qy qz qw ax ay az gx gy gz" in protocol,
+          "osrcore_sync_frame", failures)
+    check("sn get" in firmware_text, "osrcore_serial_number", failures)
+    profile = read_text(base / "config/vehicles/red.yaml")
+    driver = read_text(base / "osracer_base/chassis_driver.py")
+    public_contract = json.loads(
+        read_text(base / "test/fixtures/proto_1_1/firmware_contract.json")
+    )
+    check(public_contract.get("schema_version") == 1, "base_public_contract_schema", failures)
+    check(public_contract.get("protocol") == "1.1", "base_public_contract_protocol", failures)
+    check(
+        public_contract.get("command")
+        == {"name": "v", "linear_velocity_unit": "m/s", "steering_angle_unit": "deg"},
+        "base_public_command_contract",
+        failures,
+    )
+    check(
+        public_contract.get("profiles")
+        == {
+            "blue": {"profile_schema": 1},
+            "neo": {"profile_schema": 1},
+            "red": {"profile_schema": 1},
+        },
+        "base_public_profile_contract",
+        failures,
+    )
+    check("vehicle_profile: red" in profile, "base_red_profile", failures)
+    check("profile_schema: 1" in profile, "base_profile_schema", failures)
+    check("wheelbase: 0.285" in profile, "base_red_wheelbase", failures)
+    check('f"v {speed:.3f} {math.degrees(steering):.2f}\\n"' in driver,
+          "base_writes_v_command", failures)
+    check("def _version_command" in driver, "base_firmware_version_query", failures)
+    check("profile get\\n" in driver, "base_profile_identity_query", failures)
+
+    launch = read_text(osracer / "osracer_bringup/launch/chassis_ackermann.launch.py")
+    readme = read_text(osracer / "README.md")
+    combined = launch + "\n" + readme
+    check("/dev/osrbot_base" in combined, "osracer_serial_device", failures)
+    check("460800" in combined, "osracer_serial_baud", failures)
+    check("FindPackageShare('osracer_base')" in launch, "osracer_uses_base_package", failures)
+    check("'config', 'vehicles', 'red.yaml'" in launch, "osracer_loads_red_profile", failures)
+    check("package='osracer_base'" in launch and "executable='chassis_driver'" in launch,
+          "osracer_starts_base_driver", failures)
+
     if failures:
-        print("source_authority: fail")
+        print(f"source_authority: fail ({len(failures)} issue(s))")
         return 1
     print("source_authority: pass")
     return 0

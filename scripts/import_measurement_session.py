@@ -23,7 +23,7 @@ camera_importer = load_module("camera_importer", SCRIPT_DIR / "import_camera_inf
 def parse_args():
     parser = argparse.ArgumentParser(description="Import measurement_session.json evidence into real-car measurements.")
     parser.add_argument("--measurements", required=True, help="Path to docs/real_car_measurements.json")
-    parser.add_argument("--session", required=True, help="measurement_session.json from tools/jetson_measurement_session.sh")
+    parser.add_argument("--session", required=True, help="measurement_session.json from scripts/jetson/jetson_measurement_session.sh")
     parser.add_argument("--output", default=None, help="Output path. Defaults to updating --measurements in place.")
     parser.add_argument("--write", action="store_true", help="Write changes instead of printing a dry-run summary.")
     return parser.parse_args()

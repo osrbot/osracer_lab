@@ -30,7 +30,7 @@ def parse_args():
     parser.add_argument(
         "--osracer-root",
         default=str(REPO_ROOT.parent / "osracer"),
-        help="Path to the osracer feat-demo repo",
+        help="Path to the osracer/main repo",
     )
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT), help="Output review pack directory")
     parser.add_argument("--overwrite", action="store_true", help="Replace output directory if it exists")

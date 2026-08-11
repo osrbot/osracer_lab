@@ -1,31 +1,69 @@
 # OSRacer Hardware Parameters
 
-This is the current real-vehicle parameter source for sim2sim, sim2real, and Jetson deployment work.
-Use `docs/real_car_measurement_checklist.md` to collect the missing measured values.
+Updated: 2026-08-11
+
+This is the current hardware and model-parameter inventory for sim2sim,
+sim2real, and Jetson deployment work. Current chassis parameters are already
+defined and do not require another measurement pass: firmware speed/odometry
+parameters follow the matching `osrcore/main` profile, while ROS geometry and
+runtime ceilings are maintained by Base/OSRacer. Use
+`docs/real_car_measurement_checklist.md` only for changed hardware, a new
+vehicle, or installation-specific calibration.
 Use `docs/extrinsics_alignment.md` to resolve the current camera, lidar, and IMU frame conflict.
 
 ## Source Authority
 
 - Firmware source of truth: `https://github.com/osrbot/osrcore` on `main`.
-- ROS upper-computer source of truth: `https://github.com/osrbot/osracer/tree/feat-demo`.
-- Do not derive vehicle protocol or runtime parameters from `osracer dev` or another branch.
-- The current firmware serial interface is `v <vx_m/s> <steer_deg>`, `stream sync|legacy|off`, `s/m/r/b` telemetry, and `460800` baud on `/dev/osrbot_base` from the ROS side.
+- Chassis driver and vehicle-profile source of truth:
+  `https://github.com/osrbot/osracer_base` on `main`.
+- ROS upper-computer source of truth: `https://github.com/osrbot/osracer`.
+- This repository owns simulation and policy parameters and checks them against
+  the three runtime repositories.
+- The current firmware serial interface is `v <vx_m/s> <steer_deg>`,
+  `stream sync|legacy|off`, `s/m/r/b` telemetry, and `460800` baud on
+  `/dev/osrbot_base` from the ROS side.
 
+## Chassis And Model Parameters
 
-## Chassis Parameters
+The parameter set is maintained by explicit authority:
 
-Known simulation and bridge-aligned values:
+| Parameter layer | Current value | Authority | Status |
+|---|---|---|---|
+| Base `red` wheelbase | `0.285 m` | `osracer_base/config/vehicles/red.yaml` | Current ROS vehicle value |
+| Base `red` speed limit | `4.64 m/s` | same file | Software ceiling, not a first-drive speed |
+| Base `red` steering limit | `0.5235987756 rad` | same file | Current ROS steering clamp |
+| Red wheel radius | `0.0425 m` | `osrcore` Red profile | Firmware speed/odometry authority |
+| ROS Description/Race/Sim track width | `0.215 m` | `osracer_description`, `osracer_race`, `osracer_sim` | Current vehicle geometry |
+| Lab track width | `0.215 m` | `hardware_params.py`, URDF, action config | Aligned with the current vehicle |
+| Lab effective wheel radius | `0.0425 m` | `hardware_params.py`, URDF, action config | Aligned with firmware and ROS |
+| Lab simulation max speed | `3.0 m/s` | `hardware_params.py` | Training action envelope |
+| Lab simulation max steering | `0.488 rad` | `hardware_params.py` | Training action envelope |
+| Initial real-car policy clamp | `0.3 m/s` | `hardware_params.py` | Conservative first deployment value |
 
-| Parameter | Value |
+The four-repository chain now uses the confirmed `0.215 m` track width and
+`0.0425 m` effective wheel radius. The `3.0 m/s`, `0.488 rad`, and `0.3 m/s`
+values are policy action envelopes and may intentionally remain below vehicle
+and firmware limits.
+
+### Public ROS Race References
+
+The following public values define the current vehicle model used by the Race
+algorithms and identification workflow:
+
+| Parameter | Current reference |
 |---|---:|
-| Wheelbase | `0.285 m` |
-| Rear track | `0.235 m` |
-| Wheel radius | `0.050 m` |
-| Simulation max speed | `3.0 m/s` |
-| Simulation max steering | `0.488 rad` |
-| Initial real-car speed clamp | `0.3 m/s` |
+| Mass | `3.2 kg` |
+| Differential teeth | `40T / 13T` |
+| Primary-drive teeth | `48T / 14T` |
+| Total reduction | `10.55:1` |
+| Motor no-load speed | `11000 RPM` |
+| Encoder reference | `1024` lines, single multiplier |
+| Theoretical no-load max speed | `4.64 m/s` |
+| Minimum turning radius | `0.50 m` |
 
-The steering limit `0.488 rad` is the current simulation action envelope. The ROS bridge clamps at `30 deg`, so keep the learned-policy deployment clamp at or below `0.488 rad` until the real servo range is measured.
+Wheel radius, reduction, and encoder PPR must remain aligned with the `osrcore`
+Red profile. Use the [real-car measurement checklist](real_car_measurement_checklist.md)
+again only when hardware changes or a new vehicle profile is introduced.
 
 ## Camera
 
@@ -89,7 +127,7 @@ way.
 
 ## Real Runtime Interface
 
-Values confirmed from `osracer` `feat-demo` upper-computer code and `osrcore` firmware protocol:
+Values confirmed from `osracer` `main` upper-computer code and `osrcore` firmware protocol:
 
 | Parameter | Value |
 |---|---|
@@ -99,8 +137,9 @@ Values confirmed from `osracer` `feat-demo` upper-computer code and `osrcore` fi
 | Serial baud | `460800` |
 | Command protocol | `v <speed_mps> <steering_deg>` |
 | Command watchdog | `0.5 s` |
-| Firmware version query timeout | `0.8 s` |
+| Firmware version query timeout | `0.3 s` |
 | Firmware version query | `fw version`, logs `OSRCORE ProjectVer` on ROS startup |
+| Base `red` profile | `0.285 m` wheelbase, `4.64 m/s` speed ceiling, `0.5235987756 rad` steering clamp |
 | Ackermann command topic | `/ackermann_cmd` |
 | Twist command topic | `/cmd_vel` |
 | Runtime odom topic | `/odometry/filtered` |
@@ -109,52 +148,38 @@ Values confirmed from `osracer` `feat-demo` upper-computer code and `osrcore` fi
 | RC topic | `/rc_data` |
 | IMU serial frame | `i qx qy qz qw ax ay az gx gy gz` |
 | Odom serial frame | `o px py pz vx vy vz yaw` |
+| Battery display mapping | `10.8-12.6 V` maps to `0-100%`; display only |
 
-The bridge accepts `AckermannDrive.steering_angle` in radians, clamps it by
-`max_steering_angle_deg=30.0`, then sends steering to firmware in degrees.
+The bridge accepts `AckermannDrive.steering_angle` in radians, clamps it by the
+Base profile value `max_steering_angle=0.5235987756 rad`, then sends steering
+to firmware in degrees.
 During serial startup it temporarily queries `fw version`, logs the returned
 `ProjectVer` when supported by the firmware, restores `stream sync`, and
 requests one `s` frame.
 
-## Firmware Control Parameters
+Battery voltage comes from firmware telemetry. Base uses `10.8-12.6 V` only to
+calculate `sensor_msgs/BatteryState.percentage`; this mapping neither defines
+battery chemistry nor changes firmware low-voltage protection.
 
-Additional values read from local read-only `osrcore` at `729a6c2`:
+## Public Firmware Contract
 
-| Area | Parameter | Value |
-|---|---|---:|
-| Encoder | A/B GPIO | `3 / 9` |
-| Encoder | PPR | `1024` |
-| Encoder | Gear ratio | `10.55` |
-| Encoder | Firmware wheel radius | `0.0425 m` |
-| Encoder | Speed calculation interval | `20 ms` |
-| Speed PID | `kp / ki / kd` | `425.0 / 8.4 / 20.6` |
-| Speed PID | Control interval | `20 ms` |
-| Speed PID | PID deadband | `0.05 m/s` |
-| Speed limit | Firmware forward / reverse clamp | `+6.0 / -6.0 m/s` |
-| Throttle PWM | `min / neutral / max` | `1000 / 1500 / 2000 us` |
-| Steering PWM | `min / center / max` | `1000 / 1500 / 2000 us` |
-| Steering | Firmware max steering | `30 deg` |
-| Steering | Trim default / range | `0 deg`, `-5..5 deg` |
-| SBUS | Baud / format | `100000`, `8E2 inverted Futaba SBUS` |
-| SBUS | Range | `240..1810` |
-| SBUS | CH0 / CH2 / CH6 / CH7 | steering / throttle / control mode / speed mode |
-| SBUS | Reduced speed mode | `15%` scale |
-| IMU | Model / address | `QMI8658`, `0x6B` |
-| IMU | Accel / gyro range | `+-4 g`, `+-1024 dps` |
-| IMU | ODR / average samples | `1000 Hz`, `5 samples` |
-| IMU heater | target / warm / stable | `56 C / 38 C / 54 C` |
-| Battery | Low voltage / recover | `10.8 V / 11.1 V` |
-| Telemetry | sync / IMU / odom / mag / RC / battery | `5 / 5 / 20 / 50 / 100 / 2000 ms` |
-| Safety | Serial command timeout | `500 ms` |
+Public repositories retain only the sanitized ROS integration contract. Its
+authority is Base
+`test/fixtures/proto_1_1/firmware_contract.json`:
 
-Firmware version reporting:
-
-| Command / source | Output interface |
+| Item | Public value |
 |---|---|
-| `fw version` | `FW_VERSION: Product=..., Firmware=..., Hardware=..., ProjectVer=..., Release=..., Git=..., Dirty=..., Build=..., IDF=...` |
-| `status` | includes `FW: Product=..., Firmware=..., Hardware=..., Version=..., Git=..., Dirty=..., Build=..., ProjectVer=...` |
+| Contract schema | `1` |
+| Protocol | `1.1` |
+| Command | `v` |
+| Linear velocity unit | `m/s` |
+| Steering-angle unit | `deg` |
+| Profiles | `blue / neo / red`, all with `profile_schema=1` |
 
-Do not directly replace the IsaacLab `wheel_radius_m=0.050` with the firmware encoder radius yet. The firmware and `osracer_sim` currently use `0.0425 m`, while the lab visual/physics source uses `0.050 m`; this must be resolved by measuring the loaded tire radius and deciding whether the value represents encoder odometry, collision geometry, or both.
+Firmware source, pins, hardware identity, NVS layout, controller gains,
+calibration, and hard limits are intentionally excluded from the public Lab.
+Simulation geometry must come from a public ROS profile or real-car
+measurement, not from private firmware constants.
 
 ## Sensor Extrinsics
 
@@ -172,18 +197,15 @@ source of truth. Do not calibrate a camera/lidar/IMU sim2real pipeline against
 both sets.
 Follow `docs/extrinsics_alignment.md` before enabling strict extrinsic checks.
 
-## Still Required
+## Installation-Specific Calibration And Records
 
-These values are still required before the sim2real model should be considered close to the real car:
+The chassis values above are fixed for the current vehicle. The remaining work
+is per-vehicle calibration, runtime characterization, and sensor installation:
 
-| Area | Required values |
+| Area | Remaining installation or runtime data |
 |---|---|
-| Vehicle mass | Full vehicle mass with battery, Jetson, camera, lidar, and wiring |
-| Geometry | Front track, tire width, confirmed wheel radius, sensor mounting positions |
-| Weight distribution | Front/rear distribution or approximate component locations |
-| Steering | True left/right max steering angle, servo command units, zero point, response time, deadband |
-| Motor / ESC | Motor KV or rated rpm, battery voltage, max speed, minimum stable speed, throttle deadband, acceleration/brake delay |
-| Encoder / odom | Encoder ticks per revolution, mount location, whether odom is firmware-only or fused upstairs |
+| Per-vehicle calibration | Steering zero, odometry scale, tire wear, and replaced-part records |
+| Runtime envelope | Maximum/minimum stable speed, throttle deadband, acceleration and braking response |
 | IMU | Model, rate, accel/gyro ranges, magnetometer availability, frame alignment |
 | Extrinsics | Camera, lidar, and IMU `xyz + rpy` relative to `base_link` |
 | Timing | Serial baud rate, command latency, sensor timestamp source, clock sync method |
@@ -199,7 +221,9 @@ These values are still required before the sim2real model should be considered c
 Check that this parameter source still matches the upper-computer repo:
 
 ```bash
-python3 scripts/check_runtime_contract.py --osracer-root /home/osrbot/Desktop/osracer/osracer
+python3 scripts/check_runtime_contract.py \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base
 scripts/validate_osracer_lab.sh sim-sensor-contract
 ```
 
@@ -208,6 +232,7 @@ extrinsic check strict:
 
 ```bash
 python3 scripts/check_runtime_contract.py \
-  --osracer-root /home/osrbot/Desktop/osracer/osracer \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base \
   --strict-extrinsics
 ```

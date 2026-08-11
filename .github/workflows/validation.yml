@@ -1,0 +1,83 @@
+name: Validate public runtime contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v5
+        with:
+          python-version: "3.10"
+
+      - name: Read pinned public dependency revisions
+        id: pins
+        shell: bash
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          snapshot = json.loads(Path("docs/source_authority_snapshot.json").read_text())
+          for name in ("osracer_base", "osracer"):
+              source = snapshot["sources"][name]
+              revision = source["head"]
+              if len(revision) != 40 or any(char not in "0123456789abcdef" for char in revision):
+                  raise SystemExit(f"invalid pinned revision for {name}: {revision!r}")
+              print(f"{name}_sha={revision}")
+          PY
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: osrbot/osracer_base
+          ref: ${{ steps.pins.outputs.osracer_base_sha }}
+          path: .ci-deps/osracer_base
+          persist-credentials: false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: osrbot/osracer
+          ref: ${{ steps.pins.outputs.osracer_sha }}
+          path: .ci-deps/osracer
+          persist-credentials: false
+
+      - name: Validate Lab sources
+        run: scripts/validate_osracer_lab.sh static
+
+      - name: Validate four-repository public runtime contract
+        env:
+          OSRACER_BASE_ROOT: ${{ github.workspace }}/.ci-deps/osracer_base
+          OSRACER_ROOT: ${{ github.workspace }}/.ci-deps/osracer
+        run: scripts/validate_osracer_lab.sh runtime-contract
+
+      - name: Validate simulation sensor contract
+        run: scripts/validate_osracer_lab.sh sim-sensor-contract
+
+      - name: Validate deployment observation contract
+        run: >-
+          scripts/validate_osracer_lab.sh policy-observation-contract
+          --task Isaac-OSRacerVisualRL-v0
+
+      - name: Validate measurement rules
+        run: scripts/validate_osracer_lab.sh measurement-consistency
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Build documentation
+        run: |
+          npm ci
+          npm run docs:build

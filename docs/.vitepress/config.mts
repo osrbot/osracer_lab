@@ -48,7 +48,7 @@ const zhSidebar = [
       { text: "硬件参数", link: "/hardware_parameters" },
       { text: "运行时接口约定", link: "/deployment" },
       { text: "传感器与 Observation 合同", link: "/sensor_contract" },
-      { text: "feat-demo 参数核对", link: "/feat_demo_parameter_audit" },
+      { text: "运行契约核对", link: "/runtime_contract_audit" },
       { text: "实车测量清单", link: "/real_car_measurement_checklist" },
       { text: "参数填写表", link: "/real_car_parameter_fill_sheet" }
     ]
@@ -56,8 +56,7 @@ const zhSidebar = [
   {
     text: "项目状态",
     items: [
-      { text: "当前状态", link: "/current_implementation_status" },
-      { text: "推送准备", link: "/handoff_push_readiness" }
+      { text: "当前状态", link: "/current_implementation_status" }
     ]
   }
 ];
@@ -96,7 +95,7 @@ const enSidebar = [
       { text: "Hardware Parameters", link: "/en/hardware_parameters" },
       { text: "Runtime Interface", link: "/en/deployment" },
       { text: "Sensor Contract", link: "/en/sensor_contract" },
-      { text: "feat-demo Parameter Audit", link: "/en/feat_demo_parameter_audit" },
+      { text: "Runtime Contract Audit", link: "/en/runtime_contract_audit" },
       { text: "Measurement Checklist", link: "/en/real_car_measurement_checklist" },
       { text: "Parameter Fill Sheet", link: "/en/real_car_parameter_fill_sheet" }
     ]
@@ -104,8 +103,7 @@ const enSidebar = [
   {
     text: "Project Status",
     items: [
-      { text: "Current Status", link: "/en/current_implementation_status" },
-      { text: "Push Readiness", link: "/en/handoff_push_readiness" }
+      { text: "Current Status", link: "/en/current_implementation_status" }
     ]
   }
 ];

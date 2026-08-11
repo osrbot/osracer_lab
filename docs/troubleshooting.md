@@ -39,7 +39,7 @@ cd ~/rlgpu_ws/IsaacLab
 
 - `/dev/osrbot_base` 是否存在
 - 串口权限是否正确
-- `osracer feat-demo` 是否最新
+- `osracer/main` 是否最新
 - 启动日志里是否有 `OSRCORE ProjectVer`
 - 固件是否支持 `fw version`
 - 启动后是否恢复 `stream sync`

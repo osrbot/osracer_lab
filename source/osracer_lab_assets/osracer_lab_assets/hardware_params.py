@@ -1,14 +1,16 @@
-"""Real OSRacer hardware parameters used to align sim2sim and sim2real work.
+"""Confirmed OSRacer parameters used to align sim2sim and sim2real work.
 
-Keep unverified fields out of the simulation control path until they are measured
-on the physical car. These constants are a shared reference for IsaacLab,
-MuJoCo, Jetson runtime checks, and offline replay tooling.
+Current chassis values follow the accepted firmware/Base/OSRacer authority
+chain. Installation-specific sensor calibration remains separate. These
+constants are shared by Isaac Lab, MuJoCo, Jetson runtime checks, and offline
+replay tooling.
 """
 
 OSRACER_CHASSIS = {
     "wheelbase_m": 0.285,
-    "rear_track_m": 0.235,
-    "wheel_radius_m": 0.050,
+    "track_width_m": 0.215,
+    "wheel_radius_m": 0.0425,
+    "wheel_collision_radial_scale": 0.941,
     "simulation_max_speed_mps": 3.0,
     "simulation_max_steering_rad": 0.488,
     "initial_real_test_max_speed_mps": 0.3,
@@ -114,8 +116,10 @@ def lidar_25m_planar_scan_cfg(scan_rate_hz=10, angular_resolution_deg=0.25):
 OSRACER_SOURCE_AUTHORITY = {
     "firmware_repo": "https://github.com/osrbot/osrcore",
     "firmware_expected_branch": "main",
-    "upper_computer_repo": "https://github.com/osrbot/osracer/tree/feat-demo",
-    "upper_computer_expected_branch": "feat-demo",
+    "chassis_driver_repo": "https://github.com/osrbot/osracer_base",
+    "chassis_driver_expected_branch": "main",
+    "upper_computer_repo": "https://github.com/osrbot/osracer",
+    "upper_computer_expected_branch": "main",
     "firmware_protocol_doc": "docs/serial_protocol.md",
 }
 
@@ -127,7 +131,7 @@ OSRACER_REAL_RUNTIME = {
     "serial_baud": 460800,
     "command_protocol": "v <speed_mps> <steering_deg>",
     "command_watchdog_timeout_s": 0.5,
-    "firmware_version_timeout_s": 0.8,
+    "firmware_version_timeout_s": 0.3,
     "cmd_vel_topic": "/cmd_vel",
     "ackermann_cmd_topic": "/ackermann_cmd",
     "imu_topic": "/imu_filter",
@@ -136,89 +140,28 @@ OSRACER_REAL_RUNTIME = {
     "rc_topic": "/rc_data",
     "imu_serial_frame": "i qx qy qz qw ax ay az gx gy gz",
     "odom_serial_frame": "o px py pz vx vy vz yaw",
-    "safety_note": "ESP32 firmware handles serial timeout and SBUS fallback; ROS also clamps steering.",
+    "safety_note": "The firmware enforces its own motion-safety state; ROS also clamps steering.",
     "firmware_version_note": "ROS chassis startup queries fw version and logs OSRCORE ProjectVer when supported.",
 }
 
-OSRACER_FIRMWARE_CONTROL = {
-    "source": "osrcore main/config.h, sdkconfig.defaults, docs/serial_protocol.md",
-    "firmware_head_read": "729a6c2",
-    "encoder": {
-        "gpio_a": 3,
-        "gpio_b": 9,
-        "ppr": 1024,
-        "gear_ratio": 10.55,
-        "firmware_wheel_radius_m": 0.0425,
-        "speed_calc_interval_ms": 20,
-        "odom_scale_default": 1.0,
-        "odom_scale_range": (0.5, 1.5),
+OSRACER_FIRMWARE_CONTRACT = {
+    "source": "osracer_base/test/fixtures/proto_1_1/firmware_contract.json",
+    "schema_version": 1,
+    "protocol": "1.1",
+    "command": {
+        "name": "v",
+        "linear_velocity_unit": "m/s",
+        "steering_angle_unit": "deg",
     },
-    "speed_control": {
-        "control_interval_ms": 20,
-        "pid_kp": 425.0,
-        "pid_ki": 8.4,
-        "pid_kd": 20.6,
-        "pid_max_integral": 1000.0,
-        "pid_deadband_mps": 0.05,
-        "speed_lpf_alpha": 0.15,
-        "odom_speed_lpf_alpha": 0.95,
-        "max_speed_forward_mps": 6.0,
-        "max_speed_reverse_mps": -6.0,
-        "speed_stop_threshold_mps": 0.05,
-        "throttle_feedforward_deadband_default_us": 90,
-        "throttle_feedforward_deadband_range_us": (0, 300),
-        "throttle_feedforward_max_us": 500,
+    "profiles": {
+        "blue": {"profile_schema": 1},
+        "neo": {"profile_schema": 1},
+        "red": {"profile_schema": 1},
     },
-    "pwm": {
-        "frequency_hz": 50,
-        "resolution_bits": 14,
-        "throttle_us": (1000, 1500, 2000),
-        "steering_us": (1000, 1500, 2000),
-        "steering_max_angle_deg": 30.0,
-        "steering_trim_default_deg": 0.0,
-        "steering_trim_range_deg": (-5.0, 5.0),
-        "steering_reverse": True,
-        "throttle_reverse": False,
-    },
-    "sbus": {
-        "baud": 100000,
-        "format": "8E2 inverted Futaba SBUS",
-        "frame_len": 25,
-        "range": (240, 1810),
-        "steering_channel": 0,
-        "throttle_channel": 2,
-        "control_mode_channel": 6,
-        "speed_mode_channel": 7,
-        "reduced_speed_scale": 0.15,
-    },
-    "imu": {
-        "model": "QMI8658",
-        "address": "0x6B",
-        "accel_range_g": 4,
-        "gyro_range_dps": 1024,
-        "odr_hz": 1000,
-        "avg_samples": 5,
-        "gyro_bias_samples": 100,
-        "heater_target_c": 56.0,
-        "heater_warm_c": 38.0,
-        "heater_stable_c": 54.0,
-        "heater_ready_timeout_ms": 300000,
-    },
-    "battery": {
-        "low_voltage_threshold_v": 10.8,
-        "low_voltage_recover_v": 11.1,
-        "confirm_ms": 3000,
-        "recover_ms": 3000,
-    },
-    "telemetry_intervals_ms": {
-        "sync": 5,
-        "legacy_imu": 5,
-        "legacy_odom": 20,
-        "mag": 50,
-        "rc": 100,
-        "battery": 2000,
-        "serial_timeout": 500,
-    },
+    "public_boundary": (
+        "Firmware source, pins, hardware identities, calibration, NVS layout, "
+        "controller gains, and hard limits are intentionally excluded."
+    ),
 }
 
 OSRACER_SENSOR_EXTRINSICS = {
@@ -275,7 +218,7 @@ def hardware_summary():
         "lidar_planar_scan_cfg": lidar_25m_planar_scan_cfg(),
         "source_authority": OSRACER_SOURCE_AUTHORITY,
         "real_runtime": OSRACER_REAL_RUNTIME,
-        "firmware_control": OSRACER_FIRMWARE_CONTROL,
+        "firmware_contract": OSRACER_FIRMWARE_CONTRACT,
         "sensor_extrinsics": OSRACER_SENSOR_EXTRINSICS,
         "required_real_car_measurements": REQUIRED_REAL_CAR_MEASUREMENTS,
     }

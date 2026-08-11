@@ -3,6 +3,7 @@
 
 import argparse
 import ast
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -20,8 +21,16 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Check OSRacer runtime contract drift.")
     parser.add_argument(
         "--osracer-root",
-        default=str(REPO_ROOT.parent / "osracer"),
+        default=os.environ.get("OSRACER_ROOT", str(REPO_ROOT.parent / "osracer")),
         help="Path to the upper-computer osracer repo",
+    )
+    parser.add_argument(
+        "--osracer-base-root",
+        default=os.environ.get(
+            "OSRACER_BASE_ROOT",
+            str(REPO_ROOT.parent / "osracer_base"),
+        ),
+        help="Path to the public osracer_base repo",
     )
     parser.add_argument("--strict-extrinsics", action="store_true", help="Fail on URDF vs static TF disagreement")
     return parser.parse_args()
@@ -35,28 +44,56 @@ def read_text(path):
 
 REQUIRED_OSRACER_FILES = (
     "osracer_bringup/launch/chassis_ackermann.launch.py",
-    "osracer_bringup/script/chassis_ackermann.py",
     "osracer_bringup/launch/usb_cam.launch.py",
     "osracer_description/launch/robot_description_tf.launch.py",
     "osracer_description/urdf/osracer.urdf",
-    "tools/jetson_preflight.sh",
-    "tools/jetson_sensor_preflight.sh",
-    "tools/jetson_measurement_session.sh",
-    "tools/real_car_readiness_check.sh",
+    "osracer_race/config/vehicle.yaml",
+    "osracer_sim/launch/base_sim.launch.py",
+)
+
+REQUIRED_BASE_FILES = (
+    "config/vehicles/red.yaml",
+    "osracer_base/chassis_driver.py",
+)
+
+REQUIRED_LOCAL_FILES = (
+    "scripts/jetson/jetson_environment_report.py",
+    "scripts/jetson/jetson_measurement_session.sh",
+    "scripts/jetson/jetson_performance_profile.sh",
+    "scripts/jetson/jetson_sensor_preflight.sh",
+    "scripts/jetson/jetson_sensor_summary.py",
+    "scripts/jetson/serial_latency_probe.py",
+    "scripts/policy/benchmark_policy_inference.py",
+    "scripts/policy/build_tensorrt_engine.sh",
+    "scripts/policy/policy_replay_csv.py",
+    "scripts/policy/policy_replay_summary.py",
+    "scripts/policy/verify_jetson_deployment.py",
+    "scripts/create_measurement_pack.py",
+    "scripts/run_sim2real_replay_pipeline.py",
+    "ros/osracer_lab_runtime/package.xml",
+    "ros/osracer_lab_runtime/launch/policy_inference.launch.py",
+    "source/osracer_lab_assets/data/Robots/OSRacer/osracer.urdf",
+    "source/osracer_lab_tasks/osracer_lab_tasks/common/actions.py",
 )
 
 
-def validate_osracer_root(osracer_root):
-    missing = [path for path in REQUIRED_OSRACER_FILES if not (osracer_root / path).is_file()]
+def validate_roots(osracer_root, osracer_base_root):
+    missing = [
+        *(f"osracer:{path}" for path in REQUIRED_OSRACER_FILES if not (osracer_root / path).is_file()),
+        *(f"osracer_base:{path}" for path in REQUIRED_BASE_FILES if not (osracer_base_root / path).is_file()),
+        *(f"osracer_lab:{path}" for path in REQUIRED_LOCAL_FILES if not (REPO_ROOT / path).is_file()),
+    ]
     if not missing:
         return True
     print("[BLOCKED] runtime contract check cannot run")
     print(f"  osracer_root: {osracer_root}")
+    print(f"  osracer_base_root: {osracer_base_root}")
     print("  missing required file(s):")
     for path in missing:
         print(f"    - {path}")
-    print("  Set OSRACER_ROOT to the local osracer feat-demo checkout, for example:")
-    print("    OSRACER_ROOT=/path/to/osracer scripts/validate_osracer_lab.sh runtime-contract")
+    print("  Set OSRACER_ROOT and OSRACER_BASE_ROOT to clean main checkouts, for example:")
+    print("    OSRACER_ROOT=/path/to/osracer OSRACER_BASE_ROOT=/path/to/osracer_base \\")
+    print("      scripts/validate_osracer_lab.sh runtime-contract")
     return False
 
 
@@ -89,6 +126,21 @@ def find_declared_parameter_default(text, parameter_name):
     if not match:
         raise ValueError(f"Declared parameter not found: {parameter_name}")
     return ast.literal_eval(match.group(1).strip())
+
+
+def find_profile_value(text, parameter_name):
+    pattern = re.compile(
+        r"^\s*" + re.escape(parameter_name) + r"\s*:\s*([^#\n]+)",
+        re.MULTILINE,
+    )
+    match = pattern.search(text)
+    if not match:
+        raise ValueError(f"Base profile parameter not found: {parameter_name}")
+    value = match.group(1).strip()
+    try:
+        return ast.literal_eval(value)
+    except (SyntaxError, ValueError):
+        return value
 
 
 def find_camera_param(text, key):
@@ -146,6 +198,51 @@ def parse_static_tf_extrinsics(text):
     }
 
 
+def parse_wheel_geometry(urdf_path):
+    root = ET.parse(urdf_path).getroot()
+    joints = {}
+    for joint in root.findall("joint"):
+        origin = joint.find("origin")
+        if origin is None:
+            continue
+        joints[joint.attrib["name"]] = tuple(
+            float(value) for value in origin.attrib.get("xyz", "0 0 0").split()
+        )
+
+    front_left_y = joints["left_steering_hinge_joint"][1] + joints["Left_front_wheel_joint"][1]
+    front_right_y = joints["right_steering_hinge_joint"][1] + joints["right_front_wheel_joint"][1]
+    front_left_x = joints["left_steering_hinge_joint"][0] + joints["Left_front_wheel_joint"][0]
+    front_right_x = joints["right_steering_hinge_joint"][0] + joints["right_front_wheel_joint"][0]
+    rear_left_y = joints["left_rear_wheel_joint"][1]
+    rear_right_y = joints["right_rear_wheel_joint"][1]
+    rear_left_x = joints["left_rear_wheel_joint"][0]
+    rear_right_x = joints["right_rear_wheel_joint"][0]
+
+    wheel_links = {
+        "Left_front_wheel_link",
+        "right_front_wheel_link",
+        "left_rear_wheel_link",
+        "right_rear_wheel_link",
+    }
+    scales = []
+    for link in root.findall("link"):
+        if link.attrib.get("name") not in wheel_links:
+            continue
+        for kind in ("visual", "collision"):
+            mesh = link.find(f"{kind}/geometry/mesh")
+            if mesh is None:
+                raise ValueError(f"missing {kind} wheel mesh: {link.attrib.get('name')}")
+            scales.append(tuple(float(value) for value in mesh.attrib.get("scale", "1 1 1").split()))
+    return {
+        "wheelbase_m": (
+            (front_left_x + front_right_x) - (rear_left_x + rear_right_x)
+        ) / 2.0,
+        "front_track_m": front_left_y - front_right_y,
+        "rear_track_m": rear_left_y - rear_right_y,
+        "mesh_scales": scales,
+    }
+
+
 def nearly_equal_tuple(left, right, tol=1e-9):
     return len(left) == len(right) and all(abs(a - b) <= tol for a, b in zip(left, right))
 
@@ -169,7 +266,8 @@ def check_float(name, actual, expected, failures, tol=1e-9):
 def main():
     args = parse_args()
     osracer_root = Path(args.osracer_root).resolve()
-    if not validate_osracer_root(osracer_root):
+    osracer_base_root = Path(args.osracer_base_root).resolve()
+    if not validate_roots(osracer_root, osracer_base_root):
         return 2
     params = hardware_summary()
     runtime = params["real_runtime"]
@@ -180,22 +278,41 @@ def main():
     warnings = []
 
     chassis_launch = read_text(osracer_root / "osracer_bringup/launch/chassis_ackermann.launch.py")
-    chassis_bridge = read_text(osracer_root / "osracer_bringup/script/chassis_ackermann.py")
+    chassis_bridge = read_text(osracer_base_root / "osracer_base/chassis_driver.py")
+    base_profile = read_text(osracer_base_root / "config/vehicles/red.yaml")
     camera_launch = read_text(osracer_root / "osracer_bringup/launch/usb_cam.launch.py")
+    race_vehicle = read_text(osracer_root / "osracer_race/config/vehicle.yaml")
+    sim_launch = read_text(osracer_root / "osracer_sim/launch/base_sim.launch.py")
     static_tf_launch = read_text(osracer_root / "osracer_description/launch/robot_description_tf.launch.py")
-    preflight_tool = read_text(osracer_root / "tools/jetson_preflight.sh")
-    sensor_preflight_tool = read_text(osracer_root / "tools/jetson_sensor_preflight.sh")
-    measurement_session_tool = read_text(osracer_root / "tools/jetson_measurement_session.sh")
-    readiness_tool = read_text(osracer_root / "tools/real_car_readiness_check.sh")
+    sensor_preflight_tool = read_text(REPO_ROOT / "scripts/jetson/jetson_sensor_preflight.sh")
+    measurement_session_tool = read_text(REPO_ROOT / "scripts/jetson/jetson_measurement_session.sh")
     urdf_path = osracer_root / "osracer_description/urdf/osracer.urdf"
+    lab_urdf_path = REPO_ROOT / "source/osracer_lab_assets/data/Robots/OSRacer/osracer.urdf"
+    lab_actions = read_text(REPO_ROOT / "source/osracer_lab_tasks/osracer_lab_tasks/common/actions.py")
+    replay_pipeline = read_text(REPO_ROOT / "scripts/run_sim2real_replay_pipeline.py")
+    measurement_pack = read_text(REPO_ROOT / "scripts/create_measurement_pack.py")
 
+    check_float("confirmed_wheelbase_m", chassis["wheelbase_m"], 0.285, failures)
+    check_float("confirmed_track_width_m", chassis["track_width_m"], 0.215, failures)
+    check_float("confirmed_wheel_radius_m", chassis["wheel_radius_m"], 0.0425, failures)
     check_equal("serial_port", find_default_launch_value(chassis_launch, "port_name"), runtime["serial_port"], failures)
     check_equal("serial_baud", int(find_default_launch_value(chassis_launch, "baud_rate")), runtime["serial_baud"], failures)
-    check_float("wheelbase", find_default_launch_value(chassis_launch, "wheelbase"), chassis["wheelbase_m"], failures)
+    check_equal("loads_base_red_profile", "'config', 'vehicles', 'red.yaml'" in chassis_launch, True, failures)
+    check_float("wheelbase", find_profile_value(base_profile, "wheelbase"), chassis["wheelbase_m"], failures)
+    check_float("race_track_width", find_profile_value(race_vehicle, "track_width"), chassis["track_width_m"], failures)
+    check_float("race_wheel_radius", find_profile_value(race_vehicle, "wheel_radius"), chassis["wheel_radius_m"], failures)
+    check_float("sim_track_width", find_default_launch_value(sim_launch, "track_width"), chassis["track_width_m"], failures)
+    check_float("sim_wheel_radius", find_default_launch_value(sim_launch, "wheel_radius"), chassis["wheel_radius_m"], failures)
     check_float(
-        "bridge_max_steering_deg",
-        find_default_launch_value(chassis_launch, "max_steering_angle_deg"),
-        30.0,
+        "base_max_steering_rad",
+        find_profile_value(base_profile, "max_steering_angle"),
+        0.5235987756,
+        failures,
+    )
+    check_equal(
+        "policy_steering_within_base_limit",
+        chassis["simulation_max_steering_rad"] <= float(find_profile_value(base_profile, "max_steering_angle")),
+        True,
         failures,
     )
     check_float(
@@ -206,14 +323,69 @@ def main():
     )
     check_float(
         "firmware_version_timeout_s",
-        find_declared_parameter_default(chassis_bridge, "firmware_version_timeout_s"),
+        find_declared_parameter_default(chassis_bridge, "firmware_version_timeout"),
         runtime["firmware_version_timeout_s"],
         failures,
     )
-    check_equal("queries_fw_version_on_startup", 'serial_conn.write(b"fw version\\n")' in chassis_bridge, True, failures)
-    check_equal("logs_projectver_on_startup", "OSRCORE ProjectVer:" in chassis_bridge, True, failures)
-    check_equal("forces_stream_sync_on_startup", 'self.write_serial("stream sync\\n")' in chassis_bridge, True, failures)
-    check_equal("requests_initial_sync_frame", 'self.write_serial("s\\n")' in chassis_bridge, True, failures)
+    check_equal("queries_fw_version_on_startup", "def _version_command" in chassis_bridge, True, failures)
+    check_equal("logs_projectver_on_startup", "Chassis firmware ProjectVer:" in chassis_bridge, True, failures)
+    check_equal("forces_stream_sync_on_startup", "def _device_mode_command" in chassis_bridge, True, failures)
+    check_equal("requests_initial_sync_frame", "def _state_request_command" in chassis_bridge, True, failures)
+    check_equal("checks_profile_identity", "profile get\\n" in chassis_bridge, True, failures)
+    for parameter in ("wheelbase_m", "track_width_m", "wheel_radius_m"):
+        check_equal(
+            f"lab_action_uses_shared_{parameter}",
+            f'OSRACER_CHASSIS["{parameter}"]' in lab_actions,
+            True,
+            failures,
+        )
+    osracer_geometry = parse_wheel_geometry(urdf_path)
+    lab_geometry = parse_wheel_geometry(lab_urdf_path)
+    expected_mesh_scale = (
+        chassis["wheel_collision_radial_scale"],
+        1.0,
+        chassis["wheel_collision_radial_scale"],
+    )
+    check_float("osracer_urdf_wheelbase", osracer_geometry["wheelbase_m"], chassis["wheelbase_m"], failures)
+    check_float(
+        "osracer_urdf_front_track_width",
+        osracer_geometry["front_track_m"],
+        chassis["track_width_m"],
+        failures,
+        tol=1e-5,
+    )
+    check_float(
+        "osracer_urdf_rear_track_width",
+        osracer_geometry["rear_track_m"],
+        chassis["track_width_m"],
+        failures,
+        tol=1e-5,
+    )
+    check_equal(
+        "osracer_urdf_wheel_visual_and_collision_scales",
+        all(nearly_equal_tuple(scale, expected_mesh_scale) for scale in osracer_geometry["mesh_scales"])
+        and len(osracer_geometry["mesh_scales"]) == 8,
+        True,
+        failures,
+    )
+    check_float("lab_wheelbase", lab_geometry["wheelbase_m"], chassis["wheelbase_m"], failures)
+    check_float("lab_front_track_width", lab_geometry["front_track_m"], chassis["track_width_m"], failures, tol=1e-5)
+    check_float("lab_rear_track_width", lab_geometry["rear_track_m"], chassis["track_width_m"], failures, tol=1e-5)
+    check_equal(
+        "lab_wheel_visual_and_collision_scales",
+        all(nearly_equal_tuple(scale, expected_mesh_scale) for scale in lab_geometry["mesh_scales"])
+        and len(lab_geometry["mesh_scales"]) == 8,
+        True,
+        failures,
+    )
+    check_equal(
+        "portable_sim2real_paths",
+        all(value not in replay_pipeline + measurement_pack for value in ("/home/", "/Users/")),
+        True,
+        failures,
+    )
+    check_equal("replay_uses_home_relative_isaaclab", "Path.home()" in replay_pipeline, True, failures)
+    check_equal("measurement_pack_uses_root_override", "OSRACER_LAB_ROOT" in measurement_pack, True, failures)
     check_equal("camera_device", find_camera_param(camera_launch, "video_device"), camera["device"], failures)
     check_equal(
         "camera_resolution",
@@ -225,10 +397,8 @@ def main():
     check_equal("camera_pixel_format", find_camera_param(camera_launch, "pixel_format"), camera["pixel_format"], failures)
     ros_default = f'ROS_DISTRO_NAME="${{ROS_DISTRO:-{runtime["ros_distro"]}}}"'
     for name, text in (
-        ("jetson_preflight_ros_distro", preflight_tool),
         ("jetson_sensor_preflight_ros_distro", sensor_preflight_tool),
         ("jetson_measurement_session_ros_distro", measurement_session_tool),
-        ("real_car_readiness_ros_distro", readiness_tool),
     ):
         check_equal(name, ros_default in text, True, failures)
 

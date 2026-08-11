@@ -16,7 +16,7 @@ DEFAULT_TOPIC_LABELS = {
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Merge tools/jetson_sensor_preflight.sh summary evidence into real-car measurements."
+        description="Merge scripts/jetson/jetson_sensor_preflight.sh summary evidence into real-car measurements."
     )
     parser.add_argument("--measurements", required=True, help="Path to docs/real_car_measurements.json")
     parser.add_argument("--sensor-summary", required=True, help="Path to sensor_summary.json from osracer tools")

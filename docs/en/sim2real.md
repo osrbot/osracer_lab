@@ -1,80 +1,83 @@
-# Sim2Real / Jetson
+# Sim2Real and Jetson
 
-OSRacer sim2real has three stages: export the policy, validate offline, then run conservative low-speed tests on Jetson.
+## Workflow
 
-## Roles
+1. Train and export the policy on a GPU server.
+2. Create a checksummed deployment package in `osracer_lab`.
+3. Verify the environment, sensors, and package on Jetson.
+4. Record observations and complete offline replay.
+5. Run suspended-wheel and low-speed floor tests only after parameter and
+   extrinsic gates pass.
 
-| Platform | Role | Not for |
-|---|---|---|
-| RTX 4080 SUPER server | Isaac Lab training, export, batched simulation | Direct real-car control |
-| Jetson Orin Nano Super 8G | ROS 2, sensors, inference, real-car loop | Large-scale Isaac Lab training |
-| ESP32 / osrcore | Motor, steering, IMU, encoder, serial protocol | Policy inference |
-
-## 1. Package Deployment Artifacts
+## Package
 
 ```bash
 python3 scripts/package_jetson_deployment.py \
   --task Isaac-OSRacerVisualRL-v0 \
-  --policy logs/rsl_rl/osracer_visual/<run>/exported/policy.pt \
+  --policy /tmp/policy.pt \
   --measured-overlay /tmp/osracer_measured_overlay.json \
-  --output-dir /tmp/osracer_jetson_deployment
+  --output-dir /tmp/osracer_deploy_pkg
 ```
 
-The package contains:
+Visual policies require CameraInfo-derived calibration at the deployed resolution.
 
-```text
-policy.pt
-hardware_params.json
-measured_overlay.json
-manifest.json
-SHA256SUMS
-```
-
-## 2. Jetson Preflight
+## Jetson Verification
 
 ```bash
-cd /path/to/osracer_jetson_deployment
-sha256sum -c SHA256SUMS
-/path/to/osracer/tools/verify_jetson_deployment.py .
-/path/to/osracer/tools/jetson_preflight.sh --policy policy.pt --offline-smoke
+sha256sum -c /tmp/osracer_deploy_pkg/SHA256SUMS
+scripts/policy/verify_jetson_deployment.py /tmp/osracer_deploy_pkg
+scripts/jetson/jetson_environment_report.py \
+  --output /tmp/osracer_jetson_environment.json
+scripts/jetson/jetson_sensor_preflight.sh
 ```
 
-## 3. Collect Real-Car Measurements
+Collect a measurement session:
 
 ```bash
-cd /home/osrbot/Desktop/osracer/osracer
-tools/jetson_measurement_session.sh \
+scripts/jetson/jetson_measurement_session.sh \
+  --camera-topic /rgb/image_raw \
+  --camera-info-topic /rgb/camera_info \
+  --lidar-topic /scan \
+  --imu-topic /imu_filter \
+  --odom-topic /odometry/filtered \
   --output-dir /tmp/osracer_measurement_session
 ```
 
-Import the session into `docs/real_car_measurements.json` before calibrated sim2real.
+## ROS 2 Policy Runtime
 
-## 4. Offline Replay
+The 14-value state-policy nodes belong to this repository, not `osracer`:
 
-Replay real observations through the exported policy before closed-loop driving:
+```bash
+ros2 launch osracer_lab_runtime policy_observation_recorder.launch.py \
+  output_path:=/tmp/osracer_policy_observations.csv
+
+ros2 launch osracer_lab_runtime policy_inference.launch.py \
+  policy_path:=/path/to/policy.pt \
+  enabled:=False
+```
+
+Set `enabled:=True` only after offline replay and safety checks.
+Visual policies additionally need camera-tensor preprocessing that matches
+training; the current node does not provide it.
+
+## Offline Replay
 
 ```bash
 python3 scripts/run_sim2real_replay_pipeline.py \
-  --policy-replay-csv /tmp/policy_replay.csv \
+  --observations /tmp/osracer_policy_observations.csv \
+  --policy /path/to/policy.pt \
   --output-dir /tmp/osracer_sim2real_replay
 ```
 
-## 5. Before First Closed Loop
+## Closed-Loop Gates
 
-- `runtime-contract` passes.
-- Required real measurements are filled.
-- Camera/lidar/IMU extrinsics are unified.
-- Policy replay has no non-finite values.
-- Watchdog and zero-speed fallback are verified.
-- Start with `speed <= 0.3 m/s`.
-- Test on blocks before floor driving.
+- The three-repository runtime contract passes.
+- Observation order, scaling, and output units match training.
+- CameraInfo and sensor extrinsics are measured and applied.
+- Offline output is finite and remains within clamps.
+- Stale observations produce a zero-speed command.
+- Initial limits are `0.3 m/s` and `0.488 rad`.
+- Test on blocks before low-speed floor driving and retain manual override.
 
-## First Debug Targets
-
-If something fails, check in this order:
-
-1. Serial device and firmware stream mode.
-2. ROS topic names and frame IDs.
-3. Observation ordering and scaling.
-4. Policy output units.
-5. Watchdog and stale observation behavior.
+URDF and static-TF extrinsics are not yet unified, so the default readiness
+result does not claim calibrated closed-loop Sim2Real.

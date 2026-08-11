@@ -42,7 +42,7 @@ python3 scripts/mujoco_sim2sim_smoke.py --xml-out /tmp/osracer_minimal.xml --com
 | `speed_cmd` | 策略输出速度 |
 | `steering_cmd` | 策略输出转向 |
 
-这些列来自 `osracer feat-demo` 中的 `tools/policy_replay_csv.py`。
+这些列来自 `osracer/main` 中的 `scripts/policy/policy_replay_csv.py`。
 
 执行 replay pipeline：
 

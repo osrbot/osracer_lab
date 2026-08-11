@@ -61,7 +61,7 @@ scripts/validate_osracer_lab.sh policy-observation-contract --task Isaac-OSRacer
 ## 进入实车前的硬门槛
 
 - `policy-observation-contract --task Isaac-OSRacerVisualRL-v0` 通过。
-- `runtime-contract` 能在本地 `osracer feat-demo` 路径上运行。
+- `runtime-contract` 能在本地 `osracer/main` 路径上运行。
 - `CameraInfo`、LiDAR/Camera/IMU 外参、串口延迟、底盘响应延迟已记录。
 - 真实 rosbag replay 能生成同 shape、同单位、同顺序的 policy 输入。
 - LiDAR safety supervisor 已开启。

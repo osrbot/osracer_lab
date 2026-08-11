@@ -61,7 +61,7 @@ That export is not a real-car closed-loop policy.
 ## Hard Gates Before Real-Car Use
 
 - `policy-observation-contract --task Isaac-OSRacerVisualRL-v0` passes.
-- `runtime-contract` runs against a local `osracer feat-demo` checkout.
+- `runtime-contract` runs against a local `osracer/main` checkout.
 - `CameraInfo`, LiDAR/Camera/IMU extrinsics, serial latency, and chassis response delay are recorded.
 - Real rosbag replay produces policy inputs with the same shape, units, and ordering.
 - The LiDAR safety supervisor is enabled.

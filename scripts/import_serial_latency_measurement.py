@@ -10,7 +10,7 @@ from pathlib import Path
 def parse_args():
     parser = argparse.ArgumentParser(description="Merge serial latency probe output into real-car measurements.")
     parser.add_argument("--measurements", required=True, help="Path to docs/real_car_measurements.json")
-    parser.add_argument("--serial-report", required=True, help="JSON produced by tools/serial_latency_probe.py")
+    parser.add_argument("--serial-report", required=True, help="JSON produced by scripts/jetson/serial_latency_probe.py")
     parser.add_argument("--output", default=None, help="Output path. Defaults to updating --measurements in place.")
     parser.add_argument("--write", action="store_true", help="Write changes instead of printing a dry-run summary.")
     return parser.parse_args()

@@ -22,14 +22,14 @@ BASE_VALUES = {
     "tire_width_m": 0.035,
     "front_rear_weight_distribution": {"front_percent": 50, "rear_percent": 50},
     "true_max_steering_rad_left_right": {"left_rad": 0.5, "right_rad": 0.48},
-    "steering_servo_pwm_min_center_max_or_protocol_units": [1000, 1500, 2000],
+    "steering_servo_pwm_min_center_max_or_protocol_units": [110, 150, 190],
     "steering_response_time_s": 0.12,
     "motor_kv_or_rated_rpm": {"rated_rpm": 12000},
-    "battery_voltage_s_count": {"s_count": 3, "charged_v": 12.6, "nominal_v": 11.1, "cutoff_v": 9.6},
+    "battery_voltage_s_count": {"s_count": 4, "charged_v": 16.8, "nominal_v": 14.8, "cutoff_v": 12.0},
     "true_max_speed_mps": 4.0,
     "minimum_stable_speed_mps": 0.2,
     "throttle_deadband_and_response_delay_s": {"deadband": 0.04, "response_delay_s": 0.08},
-    "encoder_ticks_per_revolution_and_mount_location": {"ticks_per_revolution": 1024, "mount_location": "rear axle"},
+    "encoder_ticks_per_revolution_and_mount_location": {"ticks_per_revolution": 2048, "mount_location": "rear axle"},
     "imu_model_rate_ranges_and_frame_alignment": {
         "model": "osrcore imu",
         "rate_hz": 100,
@@ -93,7 +93,7 @@ def main():
     assert_invalid(case, "true_max_steering_rad_left_right")
 
     case = copy.deepcopy(BASE_VALUES)
-    case["battery_voltage_s_count"] = {"s_count": 3, "charged_v": 10.0, "nominal_v": 11.1, "cutoff_v": 9.6}
+    case["battery_voltage_s_count"] = {"s_count": 4, "charged_v": 11.0, "nominal_v": 14.8, "cutoff_v": 12.0}
     assert_invalid(case, "battery_voltage_s_count")
 
     print("measurement consistency checks passed")

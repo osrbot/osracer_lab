@@ -1,73 +1,62 @@
 # 实车参数
 
-这一页说明哪些参数已经来自代码，哪些必须由你测量。
+本页记录当前车型参数、公开 ROS 契约和安装标定事项。与速度和里程计算相关的
+物理参数以私有 `osrcore/main` 对应 profile 为准，但不向公开仓库复制固件引脚、
+控制增益、NVS 或硬安全限制。
 
-## 已确认的软件接口约定
+## 已确认的软件接口
 
 | 项 | 当前值 |
 |---|---|
-| 固件仓库 | `osrbot/osrcore` `main` |
-| ROS 上位机 | `osrbot/osracer` `feat-demo` |
-| Jetson 系统 | JetPack 6.x / Ubuntu 22.04 |
-| ROS 版本 | ROS 2 Humble |
-| 串口设备 | `/dev/osrbot_base` |
-| 串口波特率 | `460800` |
+| 固件权威来源 | `osrbot/osrcore` `main` |
+| ROS 底盘 | `osrbot/osracer_base` `main` |
+| ROS 上位机 | `osrbot/osracer` `main` |
+| Jetson / ROS | JetPack 6.x / Ubuntu 22.04，ROS 2 Humble |
+| 串口 | `/dev/osrbot_base @ 460800` |
 | 控制命令 | `v <speed_mps> <steering_deg>` |
-| 命令超时 | `0.5 s` |
 | 启动遥测 | `stream sync` |
-| 固件版本查询 | ROS 启动时发送 `fw version` 并记录 `OSRCORE ProjectVer` |
+| 固件版本查询 | `fw version` |
 
-## 已确认的固件参数
+## 公开固件契约
 
-| 项 | 当前值 |
+| 项 | 公开值 |
 |---|---|
-| 编码器 PPR | `1024` |
-| 齿比 | `10.55` |
-| 固件编码器轮径 | `0.0425 m` |
-| 控制周期 | `20 ms` |
-| PID | `425.0 / 8.4 / 20.6` |
-| 速度夹紧 | `+6.0 / -6.0 m/s` |
-| 转向 PWM | `1000 / 1500 / 2000 us` |
-| 转向限幅 | `30 deg` |
-| IMU | QMI8658 |
-| IMU ODR | `1000 Hz` |
-| 低压阈值 | `10.8 V`, recover `11.1 V` |
+| 契约 schema | `1` |
+| 协议 | `1.1` |
+| 线速度单位 | `m/s` |
+| 转角单位 | `deg` |
+| Profile | `blue / neo / red`，均为 `profile_schema=1` |
 
-## 当前必须测量
+固件引脚、硬件标识、NVS 布局、控制器增益、标定值和硬限制不属于公开 Lab 契约。
 
-优先填 [参数填写表](real_car_parameter_fill_sheet.md)。
+## 当前车型与软件参数
 
-| 优先级 | 参数 | 为什么重要 |
+| 项 | 当前值 | 状态 |
+|---|---:|---|
+| Base `red` 轴距 | `0.285 m` | ROS 软件 Profile |
+| Base `red` 速度 / 转向上限 | `4.64 m/s` / `0.5235987756 rad` | ROS 软件限幅 |
+| ROS Description/Race/Sim 轮距 / 轮半径 | `0.215 m` / `0.0425 m` | 当前车型值；轮半径与 `osrcore` Red profile 一致 |
+| Lab 轮距 / 有效轮半径 | `0.215 m` / `0.0425 m` | 参数、动作模型和 URDF 已对齐 |
+| Lab 仿真最大转向 | `0.488 rad` | 训练动作范围 |
+| 初始实车策略限速 | `0.3 m/s` | 首轮保守部署值 |
+
+当前车型不需要重新测量轮距和轮半径来决定取值。策略动作范围可以继续低于
+车型上限。
+
+## 仍需单独标定或记录
+
+优先填写 [实车参数填写表](real_car_parameter_fill_sheet.md)。
+
+| 优先级 | 参数 | 用途 |
 |---:|---|---|
-| 1 | 整车质量 | 影响动力学、摩擦、制动 |
-| 2 | 前/后轴重 | 影响转向和抓地 |
-| 3 | 前轮距 | Ackermann 几何需要 |
-| 4 | 负载轮半径 | 当前 `0.0425 m` 和 `0.050 m` 未统一 |
-| 5 | 左/右最大转向角 | 决定策略动作边界 |
-| 6 | 转向响应时间 | 决定控制延迟和 sim2real 随机化 |
-| 7 | 电池 S 数和电压 | 影响速度、保护阈值 |
-| 8 | 最高速度和最低稳定速度 | 决定实车安全限速 |
-| 9 | 相机内参 | 视觉 sim2real 必需 |
-| 10 | 相机/雷达/IMU 外参 | 当前 URDF 与 static TF 冲突 |
-| 11 | 串口命令延迟 | 闭环控制必需 |
-| 12 | 时间戳同步方式 | replay 和多传感器融合必需 |
+| 1 | 单车转向零点、里程计比例和换件记录 | 每车 NVS 标定和维护 |
+| 2 | 最大/最低稳定速度和加减速延迟 | 应用运行边界 |
+| 3 | 相机内参 | 视觉 Sim2Real |
+| 4 | 相机、雷达和 IMU 外参 | 多传感器融合 |
+| 5 | 串口延迟和传感器时间戳 | 闭环与 replay |
 
-## 轮径冲突
-
-当前存在两个值：
-
-| 来源 | 轮径 |
-|---|---:|
-| `osrcore` 编码器里程计 | `0.0425 m` |
-| `osracer_sim` 轻量仿真 | `0.0425 m` |
-| `osracer_lab` 当前 Isaac/URDF 模型 | `0.050 m` |
-
-不要凭感觉改。请测量车辆落地承重后的轮半径，再决定：
-
-- 编码器里程计使用哪个值
-- 碰撞/视觉模型使用哪个值
-- 两者是否需要分开记录
+正式模型有效轮半径使用 `osrcore` Red profile 的 `0.0425 m`。
 
 ## 外参冲突
 
-当前 `base_link -> camera_link`、`base_link -> laser`、`base_link -> imu_link` 在 URDF 和 static TF 中不一致。实车部署前必须测量并选择一个来源。
+当前 `base_link -> camera_link`、`base_link -> laser`、`base_link -> imu_link` 在 URDF 和 static TF 中不一致。标定后必须选择一个权威来源，详见 [外参对齐](extrinsics_alignment.md)。

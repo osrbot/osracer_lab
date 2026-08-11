@@ -89,7 +89,7 @@ format for each item:
 Review the planned alignment first:
 
 ```bash
-cd /home/osrbot/Desktop/osracer/osracer_lab
+cd ~/osracer_ws/osracer_lab
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
   scripts/validate_osracer_lab.sh calibration-plan
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
@@ -112,7 +112,8 @@ After updating transforms, run:
 ```bash
 scripts/validate_osracer_lab.sh runtime-contract
 python3 scripts/check_runtime_contract.py \
-  --osracer-root /home/osrbot/Desktop/osracer/osracer \
+  --osracer-root /path/to/osracer \
+  --osracer-base-root /path/to/osracer_base \
   --strict-extrinsics
 ```
 

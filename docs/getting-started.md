@@ -10,7 +10,8 @@
 | 推理机器 | Jetson Orin Nano Super 8G，JetPack 6.x / Ubuntu 22.04 |
 | Isaac Sim | 建议 Isaac Sim 5.1 |
 | Isaac Lab | 与 Isaac Sim 5.1 匹配的 Latest / main 安装 |
-| ROS 实车仓库 | `osrbot/osracer` 的 `feat-demo` 分支 |
+| ROS 实车仓库 | `osrbot/osracer` 的 `main` 分支 |
+| ROS 底盘仓库 | `osrbot/osracer_base` 的 `main` 分支 |
 | 固件仓库 | `osrbot/osrcore` 的 `main` 分支 |
 
 ::: info
@@ -77,13 +78,15 @@ scripts/validate_osracer_lab.sh policy-observation-contract --task Isaac-OSRacer
 - 仿真相机 / 雷达参数仍来自硬件参数源
 - 部署候选 observation 没有直接使用仿真真值
 
-需要本地 `osracer feat-demo` 仓库时，再运行：
+需要核对实车运行契约时，提供三个主线工作树：
 
 ```bash
-OSRACER_ROOT=/path/to/osracer scripts/validate_osracer_lab.sh runtime-contract
+OSRACER_ROOT=/path/to/osracer \
+OSRACER_BASE_ROOT=/path/to/osracer_base \
+  scripts/validate_osracer_lab.sh runtime-contract
 ```
 
-如果没有设置 `OSRACER_ROOT`，这个检查会提示缺少哪个上位机路径，不会再抛 Python traceback。
+缺少路径时，检查会列出缺失文件，不会输出 Python traceback。
 
 ## 6. 跑 drift smoke
 

@@ -1,25 +1,30 @@
 # OSRacer Real-Car Measurement Checklist
 
-Use this checklist to turn real hardware facts into calibrated sim2sim and
-sim2real parameters. Keep raw notes, photos, and logs with each measurement.
+Use this checklist after changed hardware, a new vehicle, or a sensor
+reinstallation. Current chassis parameters are already defined and do not need
+another measurement pass for this migration. Keep raw notes, photos, and logs
+with each new calibration.
 Use `docs/extrinsics_alignment.md` for the camera, lidar, and IMU frame
 alignment procedure.
 
-## Confirmed From Current Repos
+## Current Vehicle Baseline
 
 | Item | Value | Source |
 |---|---|---|
-| Wheelbase | `0.285 m` | IsaacLab action config and `chassis_ackermann.launch.py` |
-| Rear track | `0.235 m` | IsaacLab hardware parameter source |
-| Wheel radius | `0.050 m` | IsaacLab action config |
+| Wheelbase | `0.285 m` | Base `red.yaml` and Lab action config |
+| Base speed ceiling | `4.64 m/s` | Base `red.yaml` software profile |
+| ROS Description/Race/Sim track / wheel radius | `0.215 / 0.0425 m` | Current vehicle values; radius matches `osrcore` Red |
+| Lab track / effective wheel radius | `0.215 / 0.0425 m` | Shared parameters, action model, and URDF are aligned |
 | Simulation max steering | `0.488 rad` | IsaacLab action envelope |
-| ROS bridge max steering | `30 deg` | `chassis_ackermann.launch.py` |
+| ROS bridge max steering | `0.5235987756 rad` | Base `red.yaml` |
 | First real-car speed clamp | `0.3 m/s` | deployment/runbook convention |
-| Chassis serial | `/dev/osrbot_base @ 460800` | `chassis_ackermann.launch.py` |
-| Command protocol | `v <speed_mps> <steering_deg>` | `chassis_ackermann.py` |
+| Chassis serial | `/dev/osrbot_base @ 460800` | Base driver and `osracer` launch |
+| Command protocol | `v <speed_mps> <steering_deg>` | `osracer_base/chassis_driver.py` |
 | Camera | AR0234, global shutter, `2.7 mm`, advertised `130 deg` | user-supplied camera spec |
 | Lidar | 270 deg mechanical pulse-TOF, `>=25 m`, Class 1 | user-supplied lidar spec |
 
+`0.215 / 0.0425 m` is the current baseline. Another geometry session is not
+required to choose these values.
 
 Create the machine-readable measurement file before updating calibrated sim parameters:
 
@@ -33,17 +38,17 @@ MEASUREMENT_PACK_OUTPUT=/tmp/osracer_real_measurement_pack \
 A combined Jetson evidence session can collect sensor topic rates and serial query latency in one directory:
 
 ```bash
-cd /home/osrbot/Desktop/osracer/osracer
-tools/jetson_measurement_session.sh \
+cd ~/osracer_ws/osracer_lab
+scripts/jetson/jetson_measurement_session.sh \
   --output-dir /tmp/osracer_measurement_session \
   --camera-topic /rgb/image_raw \
   --lidar-topic /scan \
   --imu-topic /imu_filter \
   --odom-topic /odometry/filtered \
-  --camera-info-topic /camera_info
+  --camera-info-topic /rgb/camera_info
 # The session includes sensor preflight, Jetson environment, serial latency,
-# and one CameraInfo sample when /camera_info is available.
-cd /home/osrbot/Desktop/osracer/osracer_lab
+# and one CameraInfo sample when /rgb/camera_info is available.
+cd ~/osracer_ws/osracer_lab
 scripts/validate_osracer_lab.sh measurement-seed
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
 MEASUREMENT_SESSION_FILE=/tmp/osracer_measurement_session/measurement_session.json \
@@ -54,7 +59,7 @@ Or run the individual import steps:
 
 ```bash
 scripts/validate_osracer_lab.sh measurement-seed
-  # Seeds repo-confirmed baud rate and firmware steering protocol units only.
+  # Seeds repo-confirmed baud rate and source metadata only.
 # Fill every required value and source field with real measurements.
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
   scripts/validate_osracer_lab.sh measurement-gap
@@ -64,8 +69,8 @@ MEASUREMENTS_FILE=docs/real_car_measurements.json \
   scripts/validate_osracer_lab.sh sim2real-readiness
 ```
 
-After running `tools/jetson_sensor_preflight.sh` in the `osracer` repo on the
-Jetson, attach its topic-rate evidence to the measurement file:
+After running `scripts/jetson/jetson_sensor_preflight.sh` from `osracer_lab` on
+the Jetson, attach its topic-rate evidence to the measurement file:
 
 ```bash
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
@@ -78,12 +83,12 @@ required camera, lidar, IMU, and odom topics are present and have parsed rates.
 It does not fill IMU ranges, extrinsics, serial latency, or physical dynamics.
 
 After stopping any node that owns `/dev/osrbot_base`, measure serial query
-latency from the `osracer` repo and import it:
+latency from `osracer_lab` and import it:
 
 ```bash
-cd /home/osrbot/Desktop/osracer/osracer
-tools/serial_latency_probe.py --output /tmp/osracer_serial_latency.json
-cd /home/osrbot/Desktop/osracer/osracer_lab
+cd ~/osracer_ws/osracer_lab
+scripts/jetson/serial_latency_probe.py --output /tmp/osracer_serial_latency.json
+cd ~/osracer_ws/osracer_lab
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
 SERIAL_LATENCY_FILE=/tmp/osracer_serial_latency.json \
   scripts/validate_osracer_lab.sh import-serial-latency
@@ -114,27 +119,19 @@ from the combined measurement session when those files are referenced in the
 measurement JSON. Run `calibration-review-pack-verify` after copying the pack.
 Treat it as the handoff artifact for deciding whether any source write-back is approved.
 
-## Must Measure Before Calibrated Sim2Real
+## Record After Changed Hardware Or Installation Calibration
 
 | Area | Parameter | Unit / Format | Suggested method | Current status |
 |---|---|---|---|---|
-| Mass | Full vehicle mass with battery, Jetson, camera, lidar, wiring | kg | Scale, ready-to-run state | missing |
 | Mass | Front/rear weight distribution | kg or percent | Two-scale axle measurement | missing |
-| Geometry | Front track | m | Measure tire center to tire center | missing |
-| Geometry | Tire width and loaded radius | m | Caliper/tape, car on ground | missing |
-| Steering | Servo command min / center / max | firmware units or PWM us | Query firmware or sweep with wheels lifted | missing |
-| Steering | True left/right wheel angle at limits | deg or rad | Angle gauge on wheel, compare left/right | missing |
 | Steering | Steering zero offset and deadband | deg or rad | Sweep small commands around zero | missing |
 | Steering | Step response delay and settling time | s | Record command timestamp plus video/encoder/IMU response | missing |
-| Motor / ESC | Motor KV or rated rpm | KV or rpm | Motor datasheet or tachometer | missing |
-| Motor / ESC | Battery voltage range and S count | V | Battery label and measured charged/nominal/cutoff voltage | missing |
 | Motor / ESC | True max speed | m/s | Straight low-risk run, logged odom/video | missing |
 | Motor / ESC | Minimum stable speed | m/s | Increment speed commands on lifted and ground tests | missing |
 | Motor / ESC | Throttle deadband and acceleration/brake delay | command units, s | Step command logs with wheel tachometer/odom | missing |
-| Encoder / odom | Encoder ticks per revolution and mount location | ticks/rev, frame | Firmware/config/datasheet check | missing |
-| IMU | Model | part number | Board BOM or firmware driver source | missing |
-| IMU | Sample rate | Hz | Firmware config or measured ROS topic rate | missing |
-| IMU | Accel/gyro ranges | g, deg/s or rad/s | Firmware config or datasheet | missing |
+| IMU | Model | part number | Board BOM or authorized device report | missing |
+| IMU | Sample rate | Hz | Measured ROS topic rate or authorized device report | missing |
+| IMU | Accel/gyro ranges | g, deg/s or rad/s | Authorized device report or datasheet | missing |
 | IMU | Magnetometer availability and calibration state | yes/no, notes | ROS topic and firmware command check | missing |
 | Camera | Intrinsics and distortion at deployed resolution | fx/fy/cx/cy, model, coeffs | Checkerboard or AprilTag calibration with AR0234 camera | missing |
 | Timing | Serial command latency | s | Timestamp ROS publish to firmware echo/effect | missing |
@@ -159,7 +156,7 @@ Calibrate AR0234 intrinsics before visual sim2real:
 # Record checkerboard/AprilTag images at the deployed camera resolution.
 # If the combined measurement session was not used, export the resulting ROS
 # CameraInfo message as JSON/YAML.
-ros2 topic echo --once /camera_info > /tmp/osracer_camera_info.yaml
+ros2 topic echo --once /rgb/camera_info > /tmp/osracer_camera_info.yaml
 
 MEASUREMENTS_FILE=docs/real_car_measurements.json \
   CAMERA_INFO_FILE=/tmp/osracer_camera_info.yaml \
@@ -178,7 +175,7 @@ substitute for measured `fx`, `fy`, `cx`, `cy`, and distortion coefficients.
 Record passive policy observations:
 
 ```bash
-ros2 launch osracer_bringup policy_observation_recorder.launch.py \
+ros2 launch osracer_lab_runtime policy_observation_recorder.launch.py \
   output_path:=/tmp/osracer_policy_observations.csv \
   rate_hz:=10.0
 ```

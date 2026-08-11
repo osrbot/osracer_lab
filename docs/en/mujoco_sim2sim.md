@@ -66,7 +66,7 @@ compiled nq=3 nv=3 nu=3
 rollout steps=100 time_s=1 speed_mps=0.3 steering_rad=0.1 distance_m=...
 ```
 
-Replay actions produced by the sibling ROS workspace tool `tools/policy_replay_csv.py`:
+Replay actions produced by `scripts/policy/policy_replay_csv.py`:
 
 ```bash
 python3 scripts/mujoco_sim2sim_smoke.py \
@@ -75,7 +75,8 @@ python3 scripts/mujoco_sim2sim_smoke.py \
   --steps-per-action 1
 ```
 
-The action CSV must contain `speed_cmd` and `steering_cmd`. These are exactly the command columns appended by `tools/policy_replay_csv.py` in `/home/osrbot/Desktop/osracer/osracer`.
+The action CSV must contain `speed_cmd` and `steering_cmd`; the replay tool
+appends both columns.
 
 Expected output:
 
@@ -104,13 +105,13 @@ The pipeline writes:
 /tmp/osracer_sim2real_replay/mujoco_replay.xml
 ```
 
-The pipeline runs `tools/policy_replay_summary.py` before MuJoCo replay. It fails before simulation when action statistics exceed the configured gates.
+The pipeline runs `scripts/policy/policy_replay_summary.py` before MuJoCo replay. It fails before simulation when action statistics exceed the configured gates.
 
 ## Next Work
 
 1. Replace placeholder mass with measured full-vehicle mass.
 2. Add measured steering servo latency and motor/ESC speed response.
 3. Add camera, lidar, and IMU extrinsics from the real car.
-4. Replay exported `policy.pt` through `tools/policy_replay_csv.py`, then feed its `speed_cmd` / `steering_cmd` output into the MuJoCo kinematic model.
+4. Replay exported `policy.pt` through `scripts/policy/policy_replay_csv.py`, then feed its `speed_cmd` / `steering_cmd` output into the MuJoCo kinematic model.
 5. Add calibrated wheel-ground contact dynamics after tire and mass data are measured.
 6. Compare speed, yaw rate, turn radius, steering saturation, and termination behavior before real-car replay.

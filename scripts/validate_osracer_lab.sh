@@ -16,13 +16,13 @@ Targets:
   visual-perf     Run the RTX 4080 SUPER visual throughput probe.
   export-smoke    Export the verified drift checkpoint to TorchScript.
   source-authority
-                  Check source-of-truth repos: osrcore firmware and osracer feat-demo.
+                  Check osrcore/main, osracer_base/main, and osracer/main contracts.
   source-authority-snapshot
-                  Verify read-only osrcore/osracer source fact snapshot.
+                  Verify the three-repository source fact snapshot.
   source-authority-snapshot-create
-                  Create source authority snapshot from read-only source repos.
+                  Create a snapshot from clean main-line worktrees.
   runtime-contract
-                  Check shared hardware/runtime parameters against osracer.
+                  Check shared hardware/runtime parameters against osracer and Base.
   sim-sensor-contract
                   Check Isaac/MuJoCo sensor configs against hardware_params.py.
   policy-observation-contract
@@ -76,6 +76,7 @@ Environment overrides:
   EXPORT_CHECKPOINT=logs/rsl_rl/osracer_drift/2026-06-23_17-05-26/model_1999.pt
   EXPORT_OUTPUT_DIR=/tmp/osracer_policy_export_smoke
   OSRACER_ROOT=../osracer
+  OSRACER_BASE_ROOT=../osracer_base
   OSRCORE_ROOT=/path/to/osrcore
   SOURCE_AUTHORITY_SNAPSHOT=docs/source_authority_snapshot.json
   SOURCE_AUTHORITY_SNAPSHOT_OUTPUT=docs/source_authority_snapshot.json
@@ -100,8 +101,9 @@ run_static() {
     python_files=()
     while IFS= read -r path; do
         python_files+=("$path")
-    done < <(find scripts source -type f -name '*.py' ! -path '*/__pycache__/*' | sort)
-    python3 -m py_compile "${python_files[@]}"
+    done < <(find scripts source ros -type f -name '*.py' ! -path '*/__pycache__/*' | sort)
+    PYTHONPYCACHEPREFIX="${PYTHONPYCACHEPREFIX:-/tmp/osracer_lab_pycache}" \
+        python3 -m py_compile "${python_files[@]}"
 }
 
 run_train() {
@@ -139,29 +141,32 @@ case "$target" in
             --format jit
         ;;
     source-authority)
-        args=(--osracer-root "${OSRACER_ROOT:-$ROOT_DIR/../osracer}")
-        if [[ -n "${OSRCORE_ROOT:-}" ]]; then
-            args+=(--osrcore-root "$OSRCORE_ROOT")
-        fi
-        python3 "$ROOT_DIR/scripts/check_source_authority.py" "${args[@]}"
+        python3 "$ROOT_DIR/scripts/check_source_authority.py" \
+            --osrcore-root "${OSRCORE_ROOT:-$ROOT_DIR/../osrcore}" \
+            --osracer-base-root "${OSRACER_BASE_ROOT:-$ROOT_DIR/../osracer_base}" \
+            --osracer-root "${OSRACER_ROOT:-$ROOT_DIR/../osracer}"
         ;;
     source-authority-snapshot)
         python3 "$ROOT_DIR/scripts/verify_source_authority_snapshot.py" \
             "${SOURCE_AUTHORITY_SNAPSHOT:-$ROOT_DIR/docs/source_authority_snapshot.json}" \
+            --osrcore-root "${OSRCORE_ROOT:-$ROOT_DIR/../osrcore}" \
+            --osracer-base-root "${OSRACER_BASE_ROOT:-$ROOT_DIR/../osracer_base}" \
             --osracer-root "${OSRACER_ROOT:-$ROOT_DIR/../osracer}"
         ;;
     source-authority-snapshot-create)
-        if [[ -z "${OSRCORE_ROOT:-}" || -z "${OSRACER_ROOT:-}" ]]; then
-            echo "OSRCORE_ROOT and OSRACER_ROOT are required" >&2
+        if [[ -z "${OSRCORE_ROOT:-}" || -z "${OSRACER_BASE_ROOT:-}" || -z "${OSRACER_ROOT:-}" ]]; then
+            echo "OSRCORE_ROOT, OSRACER_BASE_ROOT, and OSRACER_ROOT are required" >&2
             exit 2
         fi
         python3 "$ROOT_DIR/scripts/create_source_authority_snapshot.py" \
             --osrcore-root "$OSRCORE_ROOT" \
+            --osracer-base-root "$OSRACER_BASE_ROOT" \
             --osracer-root "$OSRACER_ROOT" \
             --output "${SOURCE_AUTHORITY_SNAPSHOT_OUTPUT:-$ROOT_DIR/docs/source_authority_snapshot.json}"
         ;;
     runtime-contract)
         python3 "$ROOT_DIR/scripts/check_runtime_contract.py" \
+            --osracer-base-root "${OSRACER_BASE_ROOT:-$ROOT_DIR/../osracer_base}" \
             --osracer-root "${OSRACER_ROOT:-$ROOT_DIR/../osracer}"
         ;;
     sim-sensor-contract)

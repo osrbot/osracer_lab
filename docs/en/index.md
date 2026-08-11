@@ -25,7 +25,7 @@ features:
   - title: Interface consistency checks
     details: Source snapshots, runtime checks, CSV replay, and MuJoCo smoke tests catch host/firmware mismatches early.
   - title: Real-car safety gates
-    details: Before wheel radius, steering, camera calibration, extrinsics, and latency are measured, use only offline validation or conservative low-speed tests.
+    details: Keep camera calibration, extrinsics, timing, and per-vehicle steering or odometry calibration behind explicit evidence gates.
 ---
 
 # Documentation Entry
@@ -36,7 +36,7 @@ features:
   <a href="/osracer_lab/en/getting-started"><strong>Just make it run:</strong> install the extension and run a smoke test.</a>
   <a href="/osracer_lab/en/training"><strong>Train a policy:</strong> start with drift, then visual, then export.</a>
   <a href="/osracer_lab/en/sim2real"><strong>Prepare the car:</strong> follow Sim2Real / Jetson, real-car parameters, and calibration.</a>
-  <a href="/osracer_lab/en/deployment"><strong>Check interfaces:</strong> read the runtime interface, hardware parameters, and feat-demo audit.</a>
+  <a href="/osracer_lab/en/deployment"><strong>Check interfaces:</strong> read the runtime interface, hardware parameters, and runtime contract audit.</a>
 </div>
 
 ## Recommended Route
@@ -67,7 +67,7 @@ features:
 1. Train on the RTX 4080 SUPER host; do not move Isaac Lab training to Jetson.
 2. After export, use CSV replay and MuJoCo smoke tests to check action formatting.
 3. Use Jetson Orin Nano Super 8G for sensors, ROS 2, inference, and the real-car loop.
-4. Before extrinsics, camera calibration, wheel radius, and latency are measured, keep tests conservative and low speed.
+4. Before installation-specific extrinsics, camera calibration, and latency are verified, keep tests conservative and low speed.
 
 ## Task Environments
 
@@ -89,5 +89,7 @@ features:
 | Initial real-car speed limit | `0.3 m/s` |
 
 ::: danger Do not skip real measurements
-The repository already records many firmware and ROS parameters, but calibrated sim2real still requires vehicle mass, loaded wheel radius, steering angle, camera intrinsics, sensor extrinsics, and serial latency.
+The repository records the public ROS contract and Lab model parameters, but
+calibrated Sim2Real still requires vehicle mass, loaded wheel radius, steering
+angle, camera intrinsics, sensor extrinsics, and serial latency.
 :::

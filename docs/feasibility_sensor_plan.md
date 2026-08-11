@@ -144,7 +144,10 @@ IMU、编码器、电机目标/反馈、舵角目标/反馈是策略稳定性的
 - 能离线回放并生成 policy 输入。
 - 不连接实车执行器，也能跑完整感知和 policy 前向。
 
-建议依赖 `osracer feat-demo` 的 recorder 和 replay 工具维护 ROS 侧功能，`osracer_lab` 只维护合同、检查和训练侧适配。
+ROS 侧 observation recorder、策略 replay 和 Jetson 验证工具现由
+`osracer_lab` 维护：ROS 节点位于 `ros/osracer_lab_runtime`，脚本位于
+`scripts/policy/` 和 `scripts/jetson/`。`osracer/main` 只提供底盘、传感器、
+SLAM 和导航等通用 ROS 集成接口。
 
 ### M3：LiDAR safety layer
 

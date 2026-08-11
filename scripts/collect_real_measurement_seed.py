@@ -32,7 +32,7 @@ def parse_args():
     parser.add_argument(
         "--osracer-root",
         default=str(REPO_ROOT.parent / "osracer"),
-        help="Path to the osracer feat-demo checkout.",
+        help="Path to the osracer/main checkout.",
     )
     parser.add_argument(
         "--source-authority-snapshot",
@@ -119,25 +119,8 @@ def osracer_git_facts(osracer_root):
 def seed_source_authority_snapshot(data, snapshot, measured_at):
     if not isinstance(snapshot, dict):
         return []
-    measurements = data["measurements"]
     osrcore_contract = snapshot.get("osrcore_contract", {})
     seeded = []
-    steering_values = [
-        osrcore_contract.get("steering_min_us"),
-        osrcore_contract.get("steering_center_us"),
-        osrcore_contract.get("steering_max_us"),
-    ]
-    if all(value is not None for value in steering_values):
-        merge_partial(
-            measurements,
-            "steering_servo_pwm_min_center_max_or_protocol_units",
-            steering_values,
-            "docs/source_authority_snapshot.json osrcore_contract steering_min/center/max",
-            measured_at,
-            "Seeded from firmware contract PWM/protocol units only. Still measure true wheel steering angle and response time on the real car.",
-        )
-        seeded.append("steering_servo_pwm_min_center_max_or_protocol_units")
-
     collection = data.setdefault("collection", {})
     collection["source_authority_snapshot"] = {
         "sources": snapshot.get("sources", {}),
@@ -161,6 +144,7 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
     source = (
         f"{source_authority['upper_computer_repo']} and "
+        f"{source_authority['chassis_driver_repo']} and "
         f"{source_authority['firmware_repo']} protocol contract"
     )
 
@@ -186,11 +170,6 @@ def main():
             "serial_port": runtime["serial_port"],
             "serial_baud": runtime["serial_baud"],
             "command_protocol": runtime["command_protocol"],
-            "serial_timeout_ms": (
-                source_snapshot.get("osrcore_contract", {}).get("serial_timeout_ms")
-                if isinstance(source_snapshot, dict)
-                else None
-            ),
             "ackermann_cmd_topic": runtime["ackermann_cmd_topic"],
             "imu_topic": runtime["imu_topic"],
             "odom_topic": runtime["odom_topic"],

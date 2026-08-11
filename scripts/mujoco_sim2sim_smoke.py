@@ -60,8 +60,8 @@ def apply_measured_overlay(params, overlay_path):
     chassis = params["chassis"]
     value = _overlay_value(overlay, "chassis", "front_track_m")
     if value is not None:
-        chassis["rear_track_m"] = float(value)
-        applied["fields"]["chassis.rear_track_m"] = "front_track_m"
+        chassis["track_width_m"] = float(value)
+        applied["fields"]["chassis.track_width_m"] = "front_track_m"
     value = _overlay_value(overlay, "chassis", "tire_width_m")
     if value is not None:
         chassis["measured_tire_width_m"] = float(value)
@@ -95,18 +95,17 @@ def build_mjcf(params, mass_kg, wheel_width_m, timestep, overlay_applied=None):
     lidar_scan = params["lidar_planar_scan_cfg"]
 
     wheelbase = chassis["wheelbase_m"]
-    rear_track = chassis["rear_track_m"]
-    half_track = rear_track / 2.0
+    track_width = chassis["track_width_m"]
+    half_track = track_width / 2.0
     front_x = wheelbase / 2.0
     rear_x = -wheelbase / 2.0
-    steering_limit = chassis["simulation_max_steering_rad"]
     max_speed = chassis["simulation_max_speed_mps"]
     wheel_radius = chassis["wheel_radius_m"]
     wheel_width_m = float(chassis.get("measured_tire_width_m", wheel_width_m))
     overlay_applied = overlay_applied or {"enabled": False}
 
     body_length = wheelbase + 0.12
-    body_width = rear_track + 0.08
+    body_width = track_width + 0.08
     body_height = 0.08
     body_z = wheel_radius + body_height / 2.0
 

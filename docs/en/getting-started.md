@@ -10,7 +10,8 @@ This page helps a new user confirm that the repository can run. It is not meant 
 | Inference computer | Jetson Orin Nano Super 8G, JetPack 6.x / Ubuntu 22.04 |
 | Isaac Sim | Isaac Sim 5.1 recommended |
 | Isaac Lab | Latest / main version matching Isaac Sim 5.1 |
-| ROS real-car repo | `osrbot/osracer` branch `feat-demo` |
+| ROS real-car repo | `osrbot/osracer` branch `main` |
+| ROS chassis repo | `osrbot/osracer_base` branch `main` |
 | Firmware repo | `osrbot/osrcore` branch `main` |
 
 ::: info
@@ -77,13 +78,15 @@ They confirm:
 - Simulated camera / LiDAR parameters still come from the hardware parameter source.
 - The deployment-candidate observation does not directly use simulator truth.
 
-When a local `osracer feat-demo` checkout is available, run:
+To validate the real-car runtime contract, provide both ROS main-line worktrees:
 
 ```bash
-OSRACER_ROOT=/path/to/osracer scripts/validate_osracer_lab.sh runtime-contract
+OSRACER_ROOT=/path/to/osracer \
+OSRACER_BASE_ROOT=/path/to/osracer_base \
+  scripts/validate_osracer_lab.sh runtime-contract
 ```
 
-If `OSRACER_ROOT` is not set, the check reports the missing upper-computer path instead of printing a Python traceback.
+Missing paths are reported as missing files instead of a Python traceback.
 
 ## 6. Run A Drift Smoke Test
 

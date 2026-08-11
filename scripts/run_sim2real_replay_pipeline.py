@@ -2,7 +2,7 @@
 """Run the offline sim2real replay chain.
 
 Input:
-  recorded observation CSV from osracer_bringup policy_observation_recorder.py
+  recorded observation CSV from osracer_lab_runtime policy_observation_recorder.py
 
 Output:
   policy_replay.csv with speed_cmd / steering_cmd
@@ -21,7 +21,7 @@ def default_policy_runner():
     env_value = os.environ.get("OSRACER_POLICY_RUNNER")
     if env_value:
         return env_value
-    isaaclab = Path("/home/osrbot/rlgpu_ws/IsaacLab/isaaclab.sh")
+    isaaclab = Path.home() / "rlgpu_ws" / "IsaacLab" / "isaaclab.sh"
     if isaaclab.exists():
         return f"{isaaclab} -p"
     return sys.executable
@@ -40,7 +40,6 @@ def parse_args():
     parser.add_argument("--observations", required=True, help="Recorded observation CSV")
     parser.add_argument("--policy", required=True, help="TorchScript policy.pt")
     parser.add_argument("--output-dir", default="/tmp/osracer_sim2real_replay")
-    parser.add_argument("--osracer-ws", default=None, help="Sibling OSRacer ROS workspace")
     parser.add_argument("--policy-runner", default=default_policy_runner(), help="Command prefix used to run policy_replay_csv.py")
     parser.add_argument("--summary-runner", default=default_summary_runner(), help="Command prefix used to run policy_replay_summary.py")
     parser.add_argument("--mujoco-python", default=default_mujoco_python(), help="Python executable with mujoco installed")
@@ -64,9 +63,8 @@ def run_command(command, env=None):
 def main():
     args = parse_args()
     repo_root = Path(__file__).resolve().parents[1]
-    osracer_ws = Path(args.osracer_ws).resolve() if args.osracer_ws else repo_root.parent / "osracer"
-    policy_replay = osracer_ws / "tools" / "policy_replay_csv.py"
-    policy_summary = osracer_ws / "tools" / "policy_replay_summary.py"
+    policy_replay = repo_root / "scripts" / "policy" / "policy_replay_csv.py"
+    policy_summary = repo_root / "scripts" / "policy" / "policy_replay_summary.py"
     mujoco_replay = repo_root / "scripts" / "mujoco_sim2sim_smoke.py"
 
     observations = Path(args.observations).resolve()

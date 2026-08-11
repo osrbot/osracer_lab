@@ -3,17 +3,43 @@
 ## [Unreleased]
 
 ### Changed
-- **Independence**: inlined all WheeledLab MDP utilities into `osracer_lab_tasks/mdp/`
-  — `RCCarRWDActionCfg`, `AckermannAction`, `RCCarRWDAction`, `increase_reward_weight_over_time`,
-    `root_euler_xyz`, `BlindObsCfg`, `reset_root_state_along_track`, `reset_root_state`,
-    `TraversabilityHashmapUtil`, terrain geometry generation.
-  — `wheeledlab` and `wheeledlab_tasks` are **no longer runtime dependencies**.
-- **Bug fix**: `root_link_name=None` with `merge_fixed_joints=True` lets the URDF importer
-  merge `base_link` into the effective `base_footprint` articulation root.
-- `osracer_lab_tasks/setup.py` dependency list cleaned (`scipy` added, `wheeledlab*` removed).
+
+- Advanced ROS policy runtime and Jetson/Sim2Real utilities now live in this
+  repository instead of `osracer`.
+- Added the standalone ROS 2 package `osracer_lab_runtime` for policy inference
+  and passive observation recording.
+- Consolidated retained Jetson utilities under `scripts/jetson/` and retained
+  policy/TensorRT utilities under `scripts/policy/`.
+- Updated source authority and runtime-contract checks for the current
+  `osrcore/main` + `osracer_base/main` + `osracer/main` architecture.
+- Reduced the public firmware boundary to the sanitized Proto/Profile contract;
+  private pins, hardware identity, NVS, control gains, calibration, and hard
+  limits are no longer copied into Lab code, snapshots, or documentation.
+- Restricted the documentation development and preview servers to loopback by
+  default; use an explicit host override only in a trusted environment.
+- Removed duplicate and obsolete deployment helpers from the supported workflow.
+- Removed the `wheeledlab` and `wheeledlab_tasks` runtime dependencies by
+  incorporating the required MDP actions, observations, reset terms, and terrain
+  utilities into `osracer_lab_tasks`.
+- Updated URDF import configuration so fixed joints resolve to the effective
+  `base_footprint` articulation root.
+- Updated the task package dependencies for the self-contained runtime.
 - `osracer_lab_tasks/common/__init__.py` now also exports `BlindObsCfg`.
 - Added deployment notes for mapping trained policy actions to the OSRacer ROS 2
   `ackermann_cmd` bridge and firmware serial command format.
+- Reworked the bilingual hardware inventory and real-car worksheet around the
+  agreed authority chain. `osrcore` remains authoritative for firmware
+  speed/odometry parameters, Base/OSRacer owns ROS geometry, and Lab now uses
+  the confirmed `0.215 m` track width and `0.0425 m` effective wheel radius in
+  shared parameters, action kinematics, and URDF wheel geometry.
+- Replaced machine-specific absolute paths with `$HOME` or the explicit
+  `OSRACER_LAB_ROOT` override.
+- Expanded the runtime contract check to cover the complete Core → Base →
+  OSRacer → Lab parameter and protocol chain.
+- Added reproducible Ubuntu 24.04 validation for fixed public Base/OSRacer
+  revisions and documentation builds without reading private firmware source.
+- Corrected the sensor-plan ownership: observation recording, policy replay,
+  and Jetson validation are maintained in Lab rather than `osracer/main`.
 
 ## [0.1.0]
 
