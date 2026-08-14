@@ -1,23 +1,22 @@
 # OSRacer Real-Car Parameter Fill Sheet
 
-Updated: 2026-08-11
+Updated: 2026-08-15
 
 Use this sheet for calibrated Sim2Sim, Sim2Real, Jetson regression, and future
-hardware-change records. Current chassis parameters are already defined and do
-not require another measurement pass for this migration.
+hardware-change records. Current chassis parameters are already defined.
 
 ## Entry Rules
 
-- Firmware speed/odometry parameters follow the matching `osrcore/main` profile.
-- ROS wheelbase, track width, and runtime ceilings follow the current
-  Base/OSRacer vehicle configuration.
+- Controller capabilities follow `osrcore/main` configuration and the runtime
+  contract.
+- ROS racing, simulation, and TF model parameters remain in OSRacer/Lab.
 - A policy action envelope may remain below vehicle limits but must not redefine
   physical vehicle parameters.
 - A device rating comes from product information and must remain separate from
   installed configuration and calibration evidence.
 - New method/date/evidence fields are required only for changed hardware, a new
   vehicle profile, or installation-specific calibration.
-- Writing a result back to Base, ROS models, or Lab requires a separate review;
+- Writing a result back to firmware, ROS models, or Lab requires a separate review;
   completing this sheet does not apply parameters automatically.
 
 ## Authority
@@ -25,8 +24,8 @@ not require another measurement pass for this migration.
 | Area | Source |
 |---|---|
 | Firmware behavior | `osrbot/osrcore` `main` |
-| Chassis driver and vehicle profiles | `osrbot/osracer_base` `main` |
-| ROS upper computer | `osrbot/osracer` `main` |
+| Chassis driver and public capability contract | `osrbot/osracer_base` `main` |
+| ROS upper computer, algorithm model, and TF | `osrbot/osracer` `main` |
 | Simulation and policy | `osrbot/osracer_lab` |
 | Machine-readable template | `docs/real_car_measurements.template.json` |
 
@@ -36,10 +35,10 @@ not require another measurement pass for this migration.
 
 | Parameter | Current value | Source | Status |
 |---|---:|---|---|
-| Wheelbase | `0.285 m` | Base `red.yaml` | Current vehicle value |
-| Base speed ceiling | `4.64 m/s` | Base `red.yaml` | Software ceiling, not a first-drive speed |
-| Base steering clamp | `0.5235987756 rad` | Base `red.yaml` | Current ROS clamp |
-| Red wheel radius | `0.0425 m` | `osrcore` Red profile | Firmware authority |
+| ROS Race wheelbase | `0.285 m` | `osracer_race/config/vehicle.yaml` | Upper-layer model value |
+| ROS Race theoretical speed | `4.64 m/s` | same file | Model reference, not a controller limit |
+| ROS Race steering reference | `0.5235987756 rad` | same file | Upper-layer model value |
+| Effective wheel radius | `0.0425 m` | Approved product specification, ROS Race, and Lab | Model baseline |
 | ROS Description/Race/Sim track width | `0.215 m` | `osracer_description` / `osracer_race` / `osracer_sim` | Current vehicle value |
 | Lab track width | `0.215 m` | `hardware_params.py`, URDF, action config | Aligned |
 | Lab effective wheel radius | `0.0425 m` | `hardware_params.py`, URDF, action config | Aligned |
@@ -56,9 +55,9 @@ another measurement before use.
 |---|---:|---|
 | Mass | `3.2 kg` | Current vehicle-model value |
 | Differential / primary drive | `40T/13T`, `48T/14T` | Current mechanical configuration |
-| Total reduction | `10.55:1` | Aligned with the `osrcore` Red profile |
+| Total reduction | `10.55:1` | Aligned with the approved product specification and firmware configuration |
 | Motor no-load speed | `11000 RPM` | Current motor parameter |
-| Encoder | `1024` lines, single multiplier | Aligned with `osrcore` PPR and current ROS convention |
+| Encoder | `1024` lines, single multiplier | Aligned with the approved product specification and firmware configuration |
 | Theoretical no-load max speed | `4.64 m/s` | Current ROS model calculation |
 | Minimum turning radius | `0.50 m` | Current Ackermann model value |
 
@@ -73,7 +72,7 @@ another measurement before use.
 | Firmware query timeout | `0.3 s` |
 | Ackermann / Twist | `/ackermann_cmd`, `/cmd_vel` |
 | Odom / IMU | `/odometry/filtered`, `/imu_filter` |
-| Battery display | Firmware reports voltage; Base maps `10.8-12.6 V` to `0-100%` |
+| Battery display | Controller reports voltage and display bounds; Base maps them to a percentage |
 
 ### Public Firmware Contract
 
@@ -81,7 +80,7 @@ another measurement before use.
 |---|---|
 | Contract schema / protocol | `1 / 1.1` |
 | Command units | `m/s`, `deg` |
-| Profiles | `blue / neo / red`, all with `profile_schema=1` |
+| Vehicle capability | `vehicle get` Contract 1; fixed fields and units, values not public |
 
 Private firmware source, pins, hardware identity, NVS, controller gains,
 calibration, and hard limits are intentionally not prefilled here.

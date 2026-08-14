@@ -30,6 +30,13 @@ jobs:
           from pathlib import Path
 
           snapshot = json.loads(Path("docs/source_authority_snapshot.json").read_text())
+          private_source = snapshot["sources"]["osrcore"]
+          if private_source != {
+              "ref": "main",
+              "revision_published": False,
+              "visibility": "private",
+          }:
+              raise SystemExit("private firmware revision metadata must not be published")
           for name in ("osracer_base", "osracer"):
               source = snapshot["sources"][name]
               revision = source["head"]

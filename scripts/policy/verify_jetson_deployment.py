@@ -235,26 +235,43 @@ def check_source_authority_snapshot(package_dir, manifest, failures):
     osrcore = snapshot.get("osrcore_contract", {})
     base = snapshot.get("osracer_base_contract", {})
     osracer = snapshot.get("osracer_contract", {})
+    public_contract = base.get("public_firmware_contract", {})
+    capability = public_contract.get("vehicle_capability", {})
     checks = {
         "public contract schema": (
-            osrcore.get("public_firmware_contract", {}).get("schema_version"),
+            public_contract.get("schema_version"),
             1,
         ),
         "public contract protocol": (
-            osrcore.get("public_firmware_contract", {}).get("protocol"),
+            public_contract.get("protocol"),
             "1.1",
         ),
         "public command": (
-            osrcore.get("public_firmware_contract", {}).get("command"),
+            public_contract.get("command"),
             {"name": "v", "linear_velocity_unit": "m/s", "steering_angle_unit": "deg"},
         ),
+        "vehicle capability request": (capability.get("request"), "vehicle get\n"),
+        "vehicle capability contract": (capability.get("contract"), 1),
         "osrcore velocity_command_documented": (osrcore.get("velocity_command_documented"), True),
         "osrcore sync_frame_documented": (osrcore.get("sync_frame_documented"), True),
-        "base vehicle_profile": (base.get("vehicle_profile"), "red"),
-        "base profile_schema": (base.get("profile_schema"), 1),
-        "base wheelbase_m": (base.get("wheelbase_m"), 0.285),
+        "osrcore vehicle_capability_supported": (
+            osrcore.get("vehicle_capability_supported"),
+            True,
+        ),
+        "base runtime capability binding": (
+            base.get("adapts_vehicle_capability_per_connection"),
+            True,
+        ),
+        "base static profiles absent": (
+            base.get("static_vehicle_profiles_absent"),
+            True,
+        ),
         "osracer launch_baud_rate": (osracer.get("launch_baud_rate"), 460800),
         "osracer launch_port_name": (osracer.get("launch_port_name"), "/dev/osrbot_base"),
+        "osracer static profile absent": (
+            osracer.get("loads_static_base_profile"),
+            False,
+        ),
     }
     for label, (actual, expected) in checks.items():
         if actual == expected:

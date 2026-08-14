@@ -1,9 +1,10 @@
 """Confirmed OSRacer parameters used to align sim2sim and sim2real work.
 
-Current chassis values follow the accepted firmware/Base/OSRacer authority
-chain. Installation-specific sensor calibration remains separate. These
-constants are shared by Isaac Lab, MuJoCo, Jetson runtime checks, and offline
-replay tooling.
+Current model values follow the accepted OSRacer vehicle specification and
+upper-layer ROS model. The controller supplies its own motion capabilities to
+the Base driver at connection time. Installation-specific sensor calibration
+remains separate. These constants are shared by Isaac Lab, MuJoCo, Jetson
+runtime checks, and offline replay tooling.
 """
 
 OSRACER_CHASSIS = {
@@ -153,14 +154,25 @@ OSRACER_FIRMWARE_CONTRACT = {
         "linear_velocity_unit": "m/s",
         "steering_angle_unit": "deg",
     },
-    "profiles": {
-        "blue": {"profile_schema": 1},
-        "neo": {"profile_schema": 1},
-        "red": {"profile_schema": 1},
+    "vehicle_capability": {
+        "request": "vehicle get\n",
+        "contract": 1,
+        "response_fields": (
+            "Contract",
+            "Profile",
+            "Schema",
+            "WheelbaseMm",
+            "ForwardMaxMmps",
+            "ReverseMaxMmps",
+            "SteeringMaxMdeg",
+            "BatteryMinMv",
+            "BatteryMaxMv",
+        ),
     },
     "public_boundary": (
         "Firmware source, pins, hardware identities, calibration, NVS layout, "
-        "controller gains, and hard limits are intentionally excluded."
+        "controller gains, profile lists, and capability values are intentionally "
+        "excluded."
     ),
 }
 

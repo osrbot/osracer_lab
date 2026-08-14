@@ -1,15 +1,45 @@
 {
   "osracer_base_contract": {
+    "adapts_vehicle_capability_per_connection": true,
     "configures_stream": true,
     "firmware_version_timeout_s": 0.3,
-    "max_speed_mps": 4.64,
-    "max_steering_rad": 0.5235987756,
-    "profile_schema": 1,
+    "public_firmware_contract": {
+      "command": {
+        "linear_velocity_unit": "m/s",
+        "name": "v",
+        "steering_angle_unit": "deg"
+      },
+      "protocol": "1.1",
+      "schema_version": 1,
+      "vehicle_capability": {
+        "contract": 1,
+        "request": "vehicle get\n",
+        "response_fields": [
+          "Contract",
+          "Profile",
+          "Schema",
+          "WheelbaseMm",
+          "ForwardMaxMmps",
+          "ReverseMaxMmps",
+          "SteeringMaxMdeg",
+          "BatteryMinMv",
+          "BatteryMaxMv"
+        ],
+        "units": {
+          "BatteryMaxMv": "mV",
+          "BatteryMinMv": "mV",
+          "ForwardMaxMmps": "mm/s",
+          "ReverseMaxMmps": "mm/s",
+          "SteeringMaxMdeg": "millidegree",
+          "WheelbaseMm": "mm"
+        }
+      }
+    },
     "queries_fw_version": true,
     "queries_profile_identity": true,
+    "queries_vehicle_capability": true,
     "requests_state": true,
-    "vehicle_profile": "red",
-    "wheelbase_m": 0.285,
+    "static_vehicle_profiles_absent": true,
     "writes_v_command": true
   },
   "osracer_contract": {
@@ -17,57 +47,38 @@
     "launch_cmd_watchdog_timeout_s": 0.5,
     "launch_firmware_version_timeout_s": 0.3,
     "launch_port_name": "/dev/osrbot_base",
-    "loads_base_red_profile": true,
-    "readme_documents_base_ownership": true,
+    "loads_static_base_profile": false,
+    "readme_documents_base_dependency": true,
     "starts_base_driver": true
   },
   "osrcore_contract": {
     "fw_version_supported": true,
-    "public_firmware_contract": {
-      "command": {
-        "linear_velocity_unit": "m/s",
-        "name": "v",
-        "steering_angle_unit": "deg"
-      },
-      "profiles": {
-        "blue": {
-          "profile_schema": 1
-        },
-        "neo": {
-          "profile_schema": 1
-        },
-        "red": {
-          "profile_schema": 1
-        }
-      },
-      "protocol": "1.1",
-      "schema_version": 1
-    },
     "sn_get_supported": true,
     "stream_modes_documented": true,
     "sync_frame_documented": true,
     "sync_frame_sender_present": true,
+    "vehicle_capability_contract": true,
+    "vehicle_capability_supported": true,
     "velocity_command_documented": true
   },
-  "schema_version": 3,
+  "schema_version": 4,
   "sources": {
     "osracer": {
       "dirty": false,
-      "head": "72407a6a157f54ebb63ced09d33a40eac0f0a2c4",
+      "head": "d29af40ad540ed4bda736c1ea817b22edd200fc2",
       "ref": "main",
       "remote": "https://github.com/osrbot/osracer.git"
     },
     "osracer_base": {
       "dirty": false,
-      "head": "0168b53dbd0b7d171bf45927cb24d5eacdf7cdc5",
+      "head": "7f86bd99100bd5f3acb866077c8f4623c1f93565",
       "ref": "main",
       "remote": "https://github.com/osrbot/osracer_base.git"
     },
     "osrcore": {
-      "dirty": false,
-      "head": "17aa6e0a367f5734c4815d3d3b10c75b0b009116",
       "ref": "main",
-      "remote": "https://github.com/osrbot/osrcore.git"
+      "revision_published": false,
+      "visibility": "private"
     }
   }
 }

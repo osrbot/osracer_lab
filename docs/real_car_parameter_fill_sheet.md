@@ -1,26 +1,26 @@
 # OSRacer 实车参数填写表
 
-更新日期：2026-08-11
+更新日期：2026-08-15
 
 本表用于 calibrated Sim2Sim、Sim2Real 和 Jetson 回归，也用于换件或新车型时的
-参数变更记录。当前车型的底盘参数已经确定，不需要为了迁移再次测量。
+参数变更记录。当前车型的底盘参数已经确定。
 
 ## 填写规则
 
-- 固件速度/里程计算参数以 `osrcore/main` 对应 profile 为准。
-- ROS 轴距、轮距和运行限幅按 Base/OSRacer 当前车型配置维护。
+- 控制器能力以 `osrcore/main` 配置并通过运行时合同提供的值为准。
+- ROS 竞速、仿真和 TF 模型参数由 OSRacer/Lab 独立维护。
 - 策略动作限幅可以低于车辆参数，但不能反向改写车辆物理参数。
 - “设备标称”来自器件资料，必须与实际安装、驱动配置和标定结果区分。
 - 只有发生硬件变更、新增车型或安装标定时，才需要填写新的单位、方法、日期和证据路径。
-- 参数回写 Base、ROS 模型或 Lab 前必须单独评审，不能通过填写本表自动生效。
+- 参数回写固件、ROS 模型或 Lab 前必须单独评审，不能通过填写本表自动生效。
 
 ## 来源
 
 | 项 | 来源 |
 |---|---|
 | 固件行为 | `osrbot/osrcore` `main` |
-| 底盘驱动与车型参数 | `osrbot/osracer_base` `main` |
-| ROS 上位机 | `osrbot/osracer` `main` |
+| 底盘驱动与公共能力合同 | `osrbot/osracer_base` `main` |
+| ROS 上位机、算法模型和 TF | `osrbot/osracer` `main` |
 | 仿真和策略 | `osrbot/osracer_lab` |
 | 机器可读模板 | `docs/real_car_measurements.template.json` |
 
@@ -30,10 +30,10 @@
 
 | 参数 | 当前值 | 来源 | 状态 |
 |---|---:|---|---|
-| 轴距 | `0.285 m` | Base `red.yaml` | 当前车型值 |
-| Base 速度上限 | `4.64 m/s` | Base `red.yaml` | 软件上限，不是首次测试速度 |
-| Base 转向限幅 | `0.5235987756 rad` | Base `red.yaml` | 当前 ROS 限幅 |
-| Red 轮半径 | `0.0425 m` | `osrcore` Red profile | 固件权威值 |
+| ROS Race 轴距 | `0.285 m` | `osracer_race/config/vehicle.yaml` | 上层模型值 |
+| ROS Race 理论速度 | `4.64 m/s` | 同上 | 模型参考，不是控制器限值 |
+| ROS Race 转向参考 | `0.5235987756 rad` | 同上 | 上层模型值 |
+| 有效轮半径 | `0.0425 m` | 已确认产品规格、ROS Race 与 Lab | 模型基准 |
 | ROS Description/Race/Sim 轮距 | `0.215 m` | `osracer_description` / `osracer_race` / `osracer_sim` | 当前车型值 |
 | Lab 轮距 | `0.215 m` | `hardware_params.py` / URDF / action config | 已对齐 |
 | Lab 有效轮半径 | `0.0425 m` | `hardware_params.py` / URDF / action config | 已对齐 |
@@ -49,9 +49,9 @@
 |---|---:|---|
 | 质量 | `3.2 kg` | 当前整车模型值 |
 | 差速器 / 主传动 | `40T/13T`、`48T/14T` | 当前机械配置 |
-| 总减速比 | `10.55:1` | 与 `osrcore` Red profile 一致 |
+| 总减速比 | `10.55:1` | 与已确认产品规格和固件配置一致 |
 | 电机空载转速 | `11000 RPM` | 当前电机参数 |
-| 编码器 | `1024` 线、单倍频 | 与 `osrcore` Red profile PPR 一致 |
+| 编码器 | `1024` 线、单倍频 | 与已确认产品规格和固件配置一致 |
 | 理论空载最高速度 | `4.64 m/s` | 当前 ROS 模型计算值 |
 | 最小转弯半径 | `0.50 m` | 当前 Ackermann 模型值 |
 
@@ -66,7 +66,7 @@
 | 固件版本查询超时 | `0.3 s` |
 | Ackermann / Twist | `/ackermann_cmd`，`/cmd_vel` |
 | Odom / IMU | `/odometry/filtered`，`/imu_filter` |
-| 电池显示 | 固件上报电压；Base 将 `10.8-12.6 V` 映射为 `0-100%` |
+| 电池显示 | 控制器上报电压与显示范围；Base 映射为百分比 |
 
 ### 公开固件契约
 
@@ -74,7 +74,7 @@
 |---|---|
 | 契约 schema / 协议 | `1 / 1.1` |
 | 控制单位 | `m/s`，`deg` |
-| Profile | `blue / neo / red`，均为 `profile_schema=1` |
+| 车辆能力 | `vehicle get` Contract 1；固定字段和单位，具体值不公开 |
 
 私有固件源码、引脚、硬件标识、NVS、控制增益、标定和硬限制不在本表预填。
 

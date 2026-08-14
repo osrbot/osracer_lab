@@ -28,8 +28,8 @@ Base converts the message to:
 v <speed_mps> <steering_deg>
 ```
 
-Initial real-car policy limits are `0.3 m/s` and `0.488 rad`. The Base `red`
-profile steering limit is `0.5235987756 rad`.
+Initial real-car policy limits are `0.3 m/s` and `0.488 rad`. Base also enforces
+the controller capability read for the current connection.
 
 ## Observation Contract
 

@@ -1,18 +1,19 @@
 # OSRacer 硬件参数
 
-更新日期：2026-08-11
+更新日期：2026-08-15
 
 本文是 `osracer_lab` 当前用于 sim2sim、sim2real 和 Jetson 部署的实车参数入口。
-当前底盘参数已经确定，不要求再次测量：固件参与速度和里程计算的参数以
-`osrcore/main` 对应 profile 为准，ROS 几何和运行限幅由 Base/OSRacer 维护。
+当前底盘参数已经确定，不要求再次测量：控制器运行能力由 `osrcore/main`
+配置并在连接时提供给 Base；竞速、仿真和 TF 所需的上层模型由 OSRacer/Lab
+维护。
 [实车测量清单](real_car_measurement_checklist.md) 只用于换件、新车型和传感器安装
 标定；相机、雷达、IMU 外参冲突按 [外参对齐](extrinsics_alignment.md) 处理。
 
 ## 参数来源
 
 - 固件权威来源：`https://github.com/osrbot/osrcore`，分支 `main`。
-- 底盘驱动与车型参数权威来源：`https://github.com/osrbot/osracer_base`，分支 `main`。
-- ROS 上位机权威来源：`https://github.com/osrbot/osracer`。
+- 底盘驱动与公共能力合同：`https://github.com/osrbot/osracer_base`，分支 `main`。
+- ROS 上位机、算法模型和 TF：`https://github.com/osrbot/osracer`。
 - 仿真和策略参数由本仓库维护，并通过三仓契约检查防止漂移。
 - 当前固件串口接口：`v <vx_m/s> <steer_deg>`、`stream sync|legacy|off`、`s/m/r/b` 遥测。
 - ROS 侧串口设备和波特率：`/dev/osrbot_base`，`460800`。
@@ -23,10 +24,11 @@
 
 | 参数层 | 当前值 | 权威来源 | 状态 |
 |---|---|---|---|
-| Base `red` 轴距 | `0.285 m` | `osracer_base/config/vehicles/red.yaml` | 当前 ROS 车型值 |
-| Base `red` 速度上限 | `4.64 m/s` | 同上 | 软件上限，不是首次测试速度 |
-| Base `red` 最大转向 | `0.5235987756 rad` | 同上 | 当前 ROS 转向限幅 |
-| Red 轮半径 | `0.0425 m` | `osrcore` Red profile | 固件速度/里程计算权威值 |
+| 控制器轴距与运行限值 | 连接时读取 | `vehicle get` Contract 1 | Base 当前连接的内存值 |
+| ROS Race 轴距 | `0.285 m` | `osracer_race/config/vehicle.yaml` | 上层算法模型 |
+| ROS Race 理论速度 | `4.64 m/s` | 同上 | 模型参考值，不是控制器限值 |
+| ROS Race 最大转向 | `0.5235987756 rad` | 同上 | 上层算法参考值 |
+| 有效轮半径 | `0.0425 m` | 已确认产品规格、ROS Race 与 Lab | 模型基准 |
 | ROS Description/Race/Sim 轮距 | `0.215 m` | `osracer_description`、`osracer_race`、`osracer_sim` | 当前车型几何值 |
 | Lab 轮距 | `0.215 m` | `hardware_params.py` / URDF / action config | 已对齐当前车型 |
 | Lab 有效轮半径 | `0.0425 m` | `hardware_params.py` / URDF / action config | 已对齐固件与 ROS |
@@ -53,7 +55,7 @@
 | 理论空载最高速度 | `4.64 m/s` |
 | 最小转弯半径 | `0.50 m` |
 
-轮半径、减速比和编码器 PPR 必须继续与 `osrcore` Red profile 一致。只有硬件
+轮半径、减速比和编码器 PPR 必须继续与已确认产品规格和固件配置一致。只有硬件
 变更或建立新车型时，才按 [实车测量清单](real_car_measurement_checklist.md)
 重新留证并更新这些值。
 
@@ -124,7 +126,7 @@
 | 指令看门狗 | `0.5 s` |
 | 固件版本查询超时 | `0.3 s` |
 | 固件版本查询 | `fw version`，ROS 启动时打印 `OSRCORE ProjectVer` |
-| Base `red` Profile | 轴距 `0.285 m`，速度上限 `4.64 m/s`，最大转向 `0.5235987756 rad` |
+| 车辆能力 | 启动时通过 `vehicle get` 读取；不作为 ROS 参数发布 |
 | Ackermann topic | `/ackermann_cmd` |
 | Twist topic | `/cmd_vel` |
 | 里程计 topic | `/odometry/filtered` |
@@ -133,12 +135,14 @@
 | 遥控 topic | `/rc_data` |
 | IMU 串口帧 | `i qx qy qz qw ax ay az gx gy gz` |
 | Odom 串口帧 | `o px py pz vx vy vz yaw` |
-| 电池显示映射 | `10.8-12.6 V` 映射为 `0-100%`，只用于 ROS 显示 |
+| 电池显示映射 | 控制器提供范围，Base 映射为 `0-100%`，只用于 ROS 显示 |
 
-bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 Base profile 的 `max_steering_angle=0.5235987756 rad` 限幅后，发送给固件时转换为角度。
+bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按当前连接读取的
+控制器能力限幅，发送给固件时转换为角度。
 
-电池电压值来自固件遥测；Base 的 `10.8-12.6 V` 只计算
-`sensor_msgs/BatteryState.percentage`，不定义电池化学体系，也不修改固件低压保护。
+电池电压和显示范围来自控制器。Base 只据此计算
+`sensor_msgs/BatteryState.percentage`，不定义电池化学体系，也不修改固件低压
+保护。
 
 ## 公开固件契约
 
@@ -152,9 +156,11 @@ bridge 接收 `AckermannDrive.steering_angle`，单位为弧度；内部按 Base
 | 控制命令 | `v` |
 | 线速度单位 | `m/s` |
 | 转角单位 | `deg` |
-| Profile | `blue / neo / red`，均为 `profile_schema=1` |
+| 车辆能力 | `vehicle get`，Contract 1，固定字段和单位 |
 
-固件源码、引脚、硬件标识、NVS 布局、控制器增益、标定值和硬限制均不进入公开 Lab。仿真轮径等模型参数必须来自公开 ROS profile 或实车测量，不能从私有固件常量反向补录。
+固件源码、引脚、硬件标识、Profile 列表、能力值、NVS 布局、控制器增益和
+标定值均不进入公开 Lab。仿真模型参数来自公开上层模型或实车测量，不能从
+私有固件常量反向补录。
 
 ## 传感器外参
 

@@ -12,9 +12,9 @@
   policy/TensorRT utilities under `scripts/policy/`.
 - Updated source authority and runtime-contract checks for the current
   `osrcore/main` + `osracer_base/main` + `osracer/main` architecture.
-- Reduced the public firmware boundary to the sanitized Proto/Profile contract;
-  private pins, hardware identity, NVS, control gains, calibration, and hard
-  limits are no longer copied into Lab code, snapshots, or documentation.
+- Replaced static Base vehicle profiles with a sanitized runtime capability
+  contract. Private profile lists, capability values, pins, hardware identity,
+  storage details, control gains, and calibration remain outside Lab.
 - Restricted the documentation development and preview servers to loopback by
   default; use an explicit host override only in a trusted environment.
 - Removed duplicate and obsolete deployment helpers from the supported workflow.
@@ -28,10 +28,9 @@
 - Added deployment notes for mapping trained policy actions to the OSRacer ROS 2
   `ackermann_cmd` bridge and firmware serial command format.
 - Reworked the bilingual hardware inventory and real-car worksheet around the
-  agreed authority chain. `osrcore` remains authoritative for firmware
-  speed/odometry parameters, Base/OSRacer owns ROS geometry, and Lab now uses
-  the confirmed `0.215 m` track width and `0.0425 m` effective wheel radius in
-  shared parameters, action kinematics, and URDF wheel geometry.
+  runtime capability chain. Base adapts to controller capabilities while
+  OSRacer/Lab retain the upper algorithm and simulation model. Lab uses the
+  confirmed `0.215 m` track width and `0.0425 m` effective wheel radius.
 - Replaced machine-specific absolute paths with `$HOME` or the explicit
   `OSRACER_LAB_ROOT` override.
 - Expanded the runtime contract check to cover the complete Core → Base →

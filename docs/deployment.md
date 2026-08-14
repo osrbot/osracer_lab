@@ -27,8 +27,8 @@ Base 转换为：
 v <speed_mps> <steering_deg>
 ```
 
-策略初始实车限幅为 `0.3 m/s` 和 `0.488 rad`；Base `red` Profile 的最大
-转角为 `0.5235987756 rad`。
+策略初始实车限幅为 `0.3 m/s` 和 `0.488 rad`。Base 还会按当前连接读取的
+控制器能力进行保护。
 
 ## Observation 合同
 

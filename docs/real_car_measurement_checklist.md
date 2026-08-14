@@ -1,18 +1,19 @@
 # OSRacer 实车测量清单
 
-本清单用于换件、新车型和传感器重新安装后的标定记录。当前车型参数已经确定，
-不要求为本轮迁移重新测量；新增记录仍应保留原始数据、照片、日志和日期。
+本清单用于换件、新车型和传感器重新安装后的标定记录。当前车型参数已经确定；
+新增记录仍应保留原始数据、照片、日志和日期。
 
 ## 当前车型基线
 
 | 项 | 当前值 | 来源 |
 |---|---|---|
-| 轴距 | `0.285 m` | Base `red.yaml` / Lab action config |
-| Base 速度上限 | `4.64 m/s` | Base `red.yaml` 软件 Profile |
-| ROS Description/Race/Sim 轮距 / 轮半径 | `0.215 / 0.0425 m` | 当前车型值；轮半径与 `osrcore` Red 一致 |
+| 轴距 | `0.285 m` | ROS Race、URDF 与 Lab action config |
+| ROS Race 理论速度 | `4.64 m/s` | 上层模型参考，不是控制器限值 |
+| ROS Description/Race/Sim 轮距 / 轮半径 | `0.215 / 0.0425 m` | 当前车型模型值 |
 | Lab 轮距 / 有效轮半径 | `0.215 / 0.0425 m` | 共享参数、动作模型和 URDF 已对齐 |
 | 仿真最大转向 | `0.488 rad` | Isaac Lab action envelope |
-| ROS 转向限幅 | `0.5235987756 rad` | Base `red.yaml` |
+| ROS Race 转向参考 | `0.5235987756 rad` | 上层算法模型 |
+| 控制器运行能力 | 启动时读取 | `vehicle get` Contract 1 |
 | 串口 | `/dev/osrbot_base @ 460800` | Base driver / `osracer` launch |
 | 初始实车限速 | `0.3 m/s` | sim2real 安全策略 |
 

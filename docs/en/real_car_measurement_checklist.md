@@ -1,9 +1,8 @@
 # OSRacer Real-Car Measurement Checklist
 
 Use this checklist after changed hardware, a new vehicle, or a sensor
-reinstallation. Current chassis parameters are already defined and do not need
-another measurement pass for this migration. Keep raw notes, photos, and logs
-with each new calibration.
+reinstallation. Current chassis parameters are already defined. Keep raw notes,
+photos, and logs with each new calibration.
 Use `docs/extrinsics_alignment.md` for the camera, lidar, and IMU frame
 alignment procedure.
 
@@ -11,12 +10,13 @@ alignment procedure.
 
 | Item | Value | Source |
 |---|---|---|
-| Wheelbase | `0.285 m` | Base `red.yaml` and Lab action config |
-| Base speed ceiling | `4.64 m/s` | Base `red.yaml` software profile |
-| ROS Description/Race/Sim track / wheel radius | `0.215 / 0.0425 m` | Current vehicle values; radius matches `osrcore` Red |
+| Wheelbase | `0.285 m` | ROS Race, URDF, and Lab action config |
+| ROS Race theoretical speed | `4.64 m/s` | Upper-layer model reference, not a controller limit |
+| ROS Description/Race/Sim track / wheel radius | `0.215 / 0.0425 m` | Current vehicle model values |
 | Lab track / effective wheel radius | `0.215 / 0.0425 m` | Shared parameters, action model, and URDF are aligned |
 | Simulation max steering | `0.488 rad` | IsaacLab action envelope |
-| ROS bridge max steering | `0.5235987756 rad` | Base `red.yaml` |
+| ROS Race steering reference | `0.5235987756 rad` | Upper-layer algorithm model |
+| Controller runtime capability | Read at startup | `vehicle get` Contract 1 |
 | First real-car speed clamp | `0.3 m/s` | deployment/runbook convention |
 | Chassis serial | `/dev/osrbot_base @ 460800` | Base driver and `osracer` launch |
 | Command protocol | `v <speed_mps> <steering_deg>` | `osracer_base/chassis_driver.py` |
@@ -117,7 +117,7 @@ The review pack contains validation results, the calibration plan, a measured
 overlay for offline sim/replay, sim2real readiness gates, and copied text evidence
 from the combined measurement session when those files are referenced in the
 measurement JSON. Run `calibration-review-pack-verify` after copying the pack.
-Treat it as the handoff artifact for deciding whether any source write-back is approved.
+Treat it as the review record for deciding whether any source write-back is approved.
 
 ## Record After Changed Hardware Or Installation Calibration
 

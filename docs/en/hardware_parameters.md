@@ -1,12 +1,12 @@
 # OSRacer Hardware Parameters
 
-Updated: 2026-08-11
+Updated: 2026-08-15
 
 This is the current hardware and model-parameter inventory for sim2sim,
 sim2real, and Jetson deployment work. Current chassis parameters are already
-defined and do not require another measurement pass: firmware speed/odometry
-parameters follow the matching `osrcore/main` profile, while ROS geometry and
-runtime ceilings are maintained by Base/OSRacer. Use
+defined and do not require another measurement pass. Controller capabilities
+are configured by `osrcore/main` and supplied to Base at connection time;
+upper-layer racing, simulation, and TF models remain in OSRacer/Lab. Use
 `docs/real_car_measurement_checklist.md` only for changed hardware, a new
 vehicle, or installation-specific calibration.
 Use `docs/extrinsics_alignment.md` to resolve the current camera, lidar, and IMU frame conflict.
@@ -14,9 +14,10 @@ Use `docs/extrinsics_alignment.md` to resolve the current camera, lidar, and IMU
 ## Source Authority
 
 - Firmware source of truth: `https://github.com/osrbot/osrcore` on `main`.
-- Chassis driver and vehicle-profile source of truth:
+- Chassis driver and public capability contract:
   `https://github.com/osrbot/osracer_base` on `main`.
-- ROS upper-computer source of truth: `https://github.com/osrbot/osracer`.
+- ROS upper-computer, algorithm model, and TF source:
+  `https://github.com/osrbot/osracer`.
 - This repository owns simulation and policy parameters and checks them against
   the three runtime repositories.
 - The current firmware serial interface is `v <vx_m/s> <steer_deg>`,
@@ -29,10 +30,11 @@ The parameter set is maintained by explicit authority:
 
 | Parameter layer | Current value | Authority | Status |
 |---|---|---|---|
-| Base `red` wheelbase | `0.285 m` | `osracer_base/config/vehicles/red.yaml` | Current ROS vehicle value |
-| Base `red` speed limit | `4.64 m/s` | same file | Software ceiling, not a first-drive speed |
-| Base `red` steering limit | `0.5235987756 rad` | same file | Current ROS steering clamp |
-| Red wheel radius | `0.0425 m` | `osrcore` Red profile | Firmware speed/odometry authority |
+| Controller wheelbase and limits | Read at connection time | `vehicle get` Contract 1 | In-memory values for the current Base connection |
+| ROS Race wheelbase | `0.285 m` | `osracer_race/config/vehicle.yaml` | Upper-layer algorithm model |
+| ROS Race theoretical speed | `4.64 m/s` | same file | Model reference, not a controller limit |
+| ROS Race max steering | `0.5235987756 rad` | same file | Upper-layer algorithm reference |
+| Effective wheel radius | `0.0425 m` | Approved product specification, ROS Race, and Lab | Model baseline |
 | ROS Description/Race/Sim track width | `0.215 m` | `osracer_description`, `osracer_race`, `osracer_sim` | Current vehicle geometry |
 | Lab track width | `0.215 m` | `hardware_params.py`, URDF, action config | Aligned with the current vehicle |
 | Lab effective wheel radius | `0.0425 m` | `hardware_params.py`, URDF, action config | Aligned with firmware and ROS |
@@ -61,8 +63,9 @@ algorithms and identification workflow:
 | Theoretical no-load max speed | `4.64 m/s` |
 | Minimum turning radius | `0.50 m` |
 
-Wheel radius, reduction, and encoder PPR must remain aligned with the `osrcore`
-Red profile. Use the [real-car measurement checklist](real_car_measurement_checklist.md)
+Wheel radius, reduction, and encoder PPR must remain aligned with the approved
+product specification and firmware configuration. Use the
+[real-car measurement checklist](real_car_measurement_checklist.md)
 again only when hardware changes or a new vehicle profile is introduced.
 
 ## Camera
@@ -139,7 +142,7 @@ Values confirmed from `osracer` `main` upper-computer code and `osrcore` firmwar
 | Command watchdog | `0.5 s` |
 | Firmware version query timeout | `0.3 s` |
 | Firmware version query | `fw version`, logs `OSRCORE ProjectVer` on ROS startup |
-| Base `red` profile | `0.285 m` wheelbase, `4.64 m/s` speed ceiling, `0.5235987756 rad` steering clamp |
+| Vehicle capability | Read through `vehicle get` at startup; not published as ROS parameters |
 | Ackermann command topic | `/ackermann_cmd` |
 | Twist command topic | `/cmd_vel` |
 | Runtime odom topic | `/odometry/filtered` |
@@ -148,18 +151,18 @@ Values confirmed from `osracer` `main` upper-computer code and `osrcore` firmwar
 | RC topic | `/rc_data` |
 | IMU serial frame | `i qx qy qz qw ax ay az gx gy gz` |
 | Odom serial frame | `o px py pz vx vy vz yaw` |
-| Battery display mapping | `10.8-12.6 V` maps to `0-100%`; display only |
+| Battery display mapping | Controller supplies bounds; Base maps to `0-100%` for display only |
 
-The bridge accepts `AckermannDrive.steering_angle` in radians, clamps it by the
-Base profile value `max_steering_angle=0.5235987756 rad`, then sends steering
+The bridge accepts `AckermannDrive.steering_angle` in radians, clamps it using
+the controller capability read for the current connection, then sends steering
 to firmware in degrees.
 During serial startup it temporarily queries `fw version`, logs the returned
 `ProjectVer` when supported by the firmware, restores `stream sync`, and
 requests one `s` frame.
 
-Battery voltage comes from firmware telemetry. Base uses `10.8-12.6 V` only to
-calculate `sensor_msgs/BatteryState.percentage`; this mapping neither defines
-battery chemistry nor changes firmware low-voltage protection.
+Battery voltage and display bounds come from the controller. Base uses them
+only to calculate `sensor_msgs/BatteryState.percentage`; this mapping neither
+defines battery chemistry nor changes firmware low-voltage protection.
 
 ## Public Firmware Contract
 
@@ -174,12 +177,12 @@ authority is Base
 | Command | `v` |
 | Linear velocity unit | `m/s` |
 | Steering-angle unit | `deg` |
-| Profiles | `blue / neo / red`, all with `profile_schema=1` |
+| Vehicle capability | `vehicle get`, Contract 1, fixed fields and units |
 
-Firmware source, pins, hardware identity, NVS layout, controller gains,
-calibration, and hard limits are intentionally excluded from the public Lab.
-Simulation geometry must come from a public ROS profile or real-car
-measurement, not from private firmware constants.
+Firmware source, pins, hardware identity, profile lists, capability values,
+NVS layout, controller gains, and calibration are intentionally excluded from
+the public Lab. Simulation geometry must come from the public upper-layer model
+or real-car measurement, not from private firmware constants.
 
 ## Sensor Extrinsics
 

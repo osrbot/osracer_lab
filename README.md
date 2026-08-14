@@ -7,14 +7,15 @@ runtime, and Jetson measurement utilities.
 
 | Layer | Repository | Responsibility |
 | --- | --- | --- |
-| Firmware | [`osrbot/osrcore`](https://github.com/osrbot/osrcore) | ESP32 control, profiles, protocol |
-| Chassis | [`osrbot/osracer_base`](https://github.com/osrbot/osracer_base) | ROS 2 chassis driver and vehicle parameters |
-| ROS integration | [`osrbot/osracer`](https://github.com/osrbot/osracer) | Bringup, SLAM, navigation, simulation, examples |
+| Firmware | [`osrbot/osrcore`](https://github.com/osrbot/osrcore) | ESP32 control, controller capabilities, protocol |
+| Chassis | [`osrbot/osracer_base`](https://github.com/osrbot/osracer_base) | ROS 2 chassis driver and runtime capability adapter |
+| ROS integration | [`osrbot/osracer`](https://github.com/osrbot/osracer) | Bringup, upper vehicle model, TF, SLAM, navigation, simulation |
 | Advanced development | [`osrbot/osracer_lab`](https://github.com/osrbot/osracer_lab) | Isaac, policies, Jetson, Sim2Real |
 
 Firmware source and the Base chassis driver are not duplicated here. The public
-firmware boundary contains only protocol, command units, and profile schema;
-private implementation and product-control constants stay outside this repo.
+firmware boundary contains only protocol, command units, and the anonymous
+vehicle capability schema; private implementation, profile lists, capability
+values, and product-control constants stay outside this repo.
 
 The approved vehicle specification is the physical source of truth. Values
 repeated below for ROS or simulation are checked runtime projections, not
@@ -22,12 +23,12 @@ independent alternatives.
 
 The maintained dependency chain is one-way:
 
-1. `osrcore/main` owns firmware profiles, Proto 1.1, and effective
-   speed/odometry parameters.
-2. `osracer_base/main` owns the sanitized host contract, ROS chassis driver,
-   and ROS vehicle profiles.
-3. `osracer/main` pins an exact Base commit and owns bringup plus public
-   Description/Race/Sim geometry.
+1. `osrcore/main` owns firmware configuration, Proto 1.1, and controller
+   capabilities.
+2. `osracer_base/main` owns the sanitized host contract and ROS chassis driver;
+   it reads vehicle capabilities for every connection.
+3. `osracer/main` pins an exact Base commit and owns bringup, the upper
+   Description/Race/Sim model, and TF.
 4. `osracer_lab/main` consumes those public interfaces and validates its
    simulation/runtime model against all three upstream repositories.
 

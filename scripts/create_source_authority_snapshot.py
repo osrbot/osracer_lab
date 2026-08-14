@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a machine-readable snapshot of the three OSRacer main-line contracts."""
+"""Create a machine-readable snapshot of the three OSRacer runtime contracts."""
 
 import argparse
 import ast
@@ -10,7 +10,9 @@ from pathlib import Path
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Create the OSRacer source authority snapshot.")
+    parser = argparse.ArgumentParser(
+        description="Create the OSRacer source authority snapshot."
+    )
     parser.add_argument("--osrcore-root", required=True)
     parser.add_argument("--osracer-base-root", required=True)
     parser.add_argument("--osracer-root", required=True)
@@ -38,29 +40,24 @@ def read_text(path):
 
 def find_launch_default(text, name):
     match = re.search(
-        r"DeclareLaunchArgument\(\s*['\"]" + re.escape(name)
-        + r"['\"].*?default_value\s*=\s*([^,\n)]+)", text, re.DOTALL
+        r"DeclareLaunchArgument\(\s*['\"]"
+        + re.escape(name)
+        + r"['\"].*?default_value\s*=\s*([^,\n)]+)",
+        text,
+        re.DOTALL,
     )
     if not match:
         raise ValueError(f"launch argument not found: {name}")
     return ast.literal_eval(match.group(1).strip())
 
 
-def find_profile_value(text, name):
-    match = re.search(r"^\s*" + re.escape(name) + r"\s*:\s*([^#\n]+)", text, re.MULTILINE)
-    if not match:
-        raise ValueError(f"profile value not found: {name}")
-    value = match.group(1).strip()
-    try:
-        return ast.literal_eval(value)
-    except (SyntaxError, ValueError):
-        return value
-
-
 def find_parameter_default(text, name):
     match = re.search(
-        r"declare_parameter\(\s*['\"]" + re.escape(name) + r"['\"]\s*,\s*([^)]+)\)",
-        text, re.DOTALL,
+        r"declare_parameter\(\s*['\"]"
+        + re.escape(name)
+        + r"['\"]\s*,\s*([^)]+)\)",
+        text,
+        re.DOTALL,
     )
     if not match:
         raise ValueError(f"driver parameter not found: {name}")
@@ -76,12 +73,22 @@ def source_meta(repo):
     }
 
 
+def private_source_meta(repo):
+    if git(repo, "status", "--porcelain"):
+        raise ValueError("osrcore-root must be a clean worktree")
+    return {
+        "ref": "main",
+        "visibility": "private",
+        "revision_published": False,
+    }
+
+
 def build_snapshot(osrcore, base, osracer):
     protocol = read_text(osrcore / "docs/serial_protocol.md")
     serial_cmd = read_text(osrcore / "main/serial_cmd.cpp")
     fw_update = read_text(osrcore / "main/fw_update.cpp")
     frames = read_text(osrcore / "main/serial_frames.cpp")
-    profile = read_text(base / "config/vehicles/red.yaml")
+    capability_source = read_text(osrcore / "main/vehicle_capabilities.h")
     public_firmware_contract = json.loads(
         read_text(base / "test/fixtures/proto_1_1/firmware_contract.json")
     )
@@ -90,42 +97,60 @@ def build_snapshot(osrcore, base, osracer):
     readme = read_text(osracer / "README.md")
 
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "sources": {
-            "osrcore": source_meta(osrcore),
+            "osrcore": private_source_meta(osrcore),
             "osracer_base": source_meta(base),
             "osracer": source_meta(osracer),
         },
         "osrcore_contract": {
-            "public_firmware_contract": public_firmware_contract,
             "velocity_command_documented": "v <vx_m/s> <steer_deg>" in protocol,
-            "stream_modes_documented": "stream sync|legacy|off" in protocol + serial_cmd,
-            "sync_frame_documented": "s px py pz vx vy vz yaw qx qy qz qw ax ay az gx gy gz" in protocol,
+            "stream_modes_documented": "stream sync|legacy|off"
+            in protocol + serial_cmd,
+            "sync_frame_documented":
+                "s px py pz vx vy vz yaw qx qy qz qw ax ay az gx gy gz"
+                in protocol,
             "sn_get_supported": "sn get" in protocol + serial_cmd,
-            "fw_version_supported": "fw version" in protocol + serial_cmd + fw_update,
+            "fw_version_supported": "fw version"
+            in protocol + serial_cmd + fw_update,
+            "vehicle_capability_supported": "vehicle get"
+            in protocol + serial_cmd,
+            "vehicle_capability_contract": "kCapabilityContract = 1"
+            in capability_source,
             "sync_frame_sender_present": "serial_frame_send_sync" in frames,
         },
         "osracer_base_contract": {
-            "vehicle_profile": find_profile_value(profile, "vehicle_profile"),
-            "profile_schema": find_profile_value(profile, "profile_schema"),
-            "wheelbase_m": find_profile_value(profile, "wheelbase"),
-            "max_speed_mps": find_profile_value(profile, "max_speed"),
-            "max_steering_rad": find_profile_value(profile, "max_steering_angle"),
-            "firmware_version_timeout_s": find_parameter_default(driver, "firmware_version_timeout"),
-            "writes_v_command": 'f"v {speed:.3f} {math.degrees(steering):.2f}\\n"' in driver,
+            "public_firmware_contract": public_firmware_contract,
+            "firmware_version_timeout_s": find_parameter_default(
+                driver, "firmware_version_timeout"
+            ),
+            "writes_v_command":
+                'f"v {speed:.3f} {math.degrees(steering):.2f}\\n"' in driver,
             "queries_fw_version": "def _version_command" in driver,
-            "queries_profile_identity": "profile get\\n" in driver,
+            "queries_profile_identity": "def _profile_command" in driver,
+            "queries_vehicle_capability": "def _vehicle_command" in driver,
+            "adapts_vehicle_capability_per_connection":
+                "class VehicleCapabilities" in driver
+                and "bind_vehicle_capabilities" in driver,
+            "static_vehicle_profiles_absent": not any(
+                (base / "config/vehicles").glob("*")
+            ),
             "configures_stream": "def _device_mode_command" in driver,
             "requests_state": "def _state_request_command" in driver,
         },
         "osracer_contract": {
             "launch_port_name": find_launch_default(launch, "port_name"),
             "launch_baud_rate": int(find_launch_default(launch, "baud_rate")),
-            "launch_cmd_watchdog_timeout_s": float(find_launch_default(launch, "cmd_watchdog_timeout_s")),
-            "launch_firmware_version_timeout_s": float(find_launch_default(launch, "firmware_version_timeout_s")),
-            "loads_base_red_profile": "'config', 'vehicles', 'red.yaml'" in launch,
-            "starts_base_driver": "package='osracer_base'" in launch and "executable='chassis_driver'" in launch,
-            "readme_documents_base_ownership": "osracer_base" in readme,
+            "launch_cmd_watchdog_timeout_s": float(
+                find_launch_default(launch, "cmd_watchdog_timeout_s")
+            ),
+            "launch_firmware_version_timeout_s": float(
+                find_launch_default(launch, "firmware_version_timeout_s")
+            ),
+            "loads_static_base_profile": "config/vehicles" in launch,
+            "starts_base_driver": "package='osracer_base'" in launch
+            and "executable='chassis_driver'" in launch,
+            "readme_documents_base_dependency": "osracer_base" in readme,
         },
     }
 
@@ -135,7 +160,14 @@ def main():
     osrcore = require_repo(args.osrcore_root, "osrcore-root")
     base = require_repo(args.osracer_base_root, "osracer-base-root")
     osracer = require_repo(args.osracer_root, "osracer-root")
-    text = json.dumps(build_snapshot(osrcore, base, osracer), indent=args.indent, sort_keys=True) + "\n"
+    text = (
+        json.dumps(
+            build_snapshot(osrcore, base, osracer),
+            indent=args.indent,
+            sort_keys=True,
+        )
+        + "\n"
+    )
     if args.output == "-":
         print(text, end="")
     else:

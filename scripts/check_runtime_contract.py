@@ -3,6 +3,7 @@
 
 import argparse
 import ast
+import json
 import os
 import re
 import sys
@@ -52,8 +53,8 @@ REQUIRED_OSRACER_FILES = (
 )
 
 REQUIRED_BASE_FILES = (
-    "config/vehicles/red.yaml",
     "osracer_base/chassis_driver.py",
+    "test/fixtures/proto_1_1/firmware_contract.json",
 )
 
 REQUIRED_LOCAL_FILES = (
@@ -135,7 +136,7 @@ def find_profile_value(text, parameter_name):
     )
     match = pattern.search(text)
     if not match:
-        raise ValueError(f"Base profile parameter not found: {parameter_name}")
+        raise ValueError(f"Upper-model parameter not found: {parameter_name}")
     value = match.group(1).strip()
     try:
         return ast.literal_eval(value)
@@ -279,7 +280,12 @@ def main():
 
     chassis_launch = read_text(osracer_root / "osracer_bringup/launch/chassis_ackermann.launch.py")
     chassis_bridge = read_text(osracer_base_root / "osracer_base/chassis_driver.py")
-    base_profile = read_text(osracer_base_root / "config/vehicles/red.yaml")
+    base_contract = json.loads(
+        read_text(
+            osracer_base_root
+            / "test/fixtures/proto_1_1/firmware_contract.json"
+        )
+    )
     camera_launch = read_text(osracer_root / "osracer_bringup/launch/usb_cam.launch.py")
     race_vehicle = read_text(osracer_root / "osracer_race/config/vehicle.yaml")
     sim_launch = read_text(osracer_root / "osracer_sim/launch/base_sim.launch.py")
@@ -297,22 +303,59 @@ def main():
     check_float("confirmed_wheel_radius_m", chassis["wheel_radius_m"], 0.0425, failures)
     check_equal("serial_port", find_default_launch_value(chassis_launch, "port_name"), runtime["serial_port"], failures)
     check_equal("serial_baud", int(find_default_launch_value(chassis_launch, "baud_rate")), runtime["serial_baud"], failures)
-    check_equal("loads_base_red_profile", "'config', 'vehicles', 'red.yaml'" in chassis_launch, True, failures)
-    check_float("wheelbase", find_profile_value(base_profile, "wheelbase"), chassis["wheelbase_m"], failures)
+    check_equal(
+        "osracer_has_no_static_base_profile",
+        "config/vehicles" not in chassis_launch,
+        True,
+        failures,
+    )
+    check_equal(
+        "base_has_no_static_vehicle_profiles",
+        not any((osracer_base_root / "config/vehicles").glob("*")),
+        True,
+        failures,
+    )
+    check_float(
+        "race_wheelbase",
+        find_profile_value(race_vehicle, "wheelbase"),
+        chassis["wheelbase_m"],
+        failures,
+    )
     check_float("race_track_width", find_profile_value(race_vehicle, "track_width"), chassis["track_width_m"], failures)
     check_float("race_wheel_radius", find_profile_value(race_vehicle, "wheel_radius"), chassis["wheel_radius_m"], failures)
     check_float("sim_track_width", find_default_launch_value(sim_launch, "track_width"), chassis["track_width_m"], failures)
     check_float("sim_wheel_radius", find_default_launch_value(sim_launch, "wheel_radius"), chassis["wheel_radius_m"], failures)
-    check_float(
-        "base_max_steering_rad",
-        find_profile_value(base_profile, "max_steering_angle"),
-        0.5235987756,
+    race_max_steering = float(
+        find_profile_value(race_vehicle, "max_steering_angle")
+    )
+    check_float("race_max_steering_rad", race_max_steering, 0.5235987756, failures)
+    check_equal(
+        "policy_steering_within_upper_model_limit",
+        chassis["simulation_max_steering_rad"] <= race_max_steering,
+        True,
         failures,
     )
+    capability = base_contract.get("vehicle_capability", {})
+    check_equal("base_contract_schema", base_contract.get("schema_version"), 1, failures)
+    check_equal("base_contract_protocol", base_contract.get("protocol"), "1.1", failures)
     check_equal(
-        "policy_steering_within_base_limit",
-        chassis["simulation_max_steering_rad"] <= float(find_profile_value(base_profile, "max_steering_angle")),
-        True,
+        "base_capability_request", capability.get("request"), "vehicle get\n", failures
+    )
+    check_equal("base_capability_version", capability.get("contract"), 1, failures)
+    check_equal(
+        "base_capability_fields",
+        capability.get("response_fields"),
+        [
+            "Contract",
+            "Profile",
+            "Schema",
+            "WheelbaseMm",
+            "ForwardMaxMmps",
+            "ReverseMaxMmps",
+            "SteeringMaxMdeg",
+            "BatteryMinMv",
+            "BatteryMaxMv",
+        ],
         failures,
     )
     check_float(
@@ -332,6 +375,14 @@ def main():
     check_equal("forces_stream_sync_on_startup", "def _device_mode_command" in chassis_bridge, True, failures)
     check_equal("requests_initial_sync_frame", "def _state_request_command" in chassis_bridge, True, failures)
     check_equal("checks_profile_identity", "profile get\\n" in chassis_bridge, True, failures)
+    check_equal("queries_vehicle_capability", "def _vehicle_command" in chassis_bridge, True, failures)
+    check_equal(
+        "binds_vehicle_capability_per_connection",
+        "class VehicleCapabilities" in chassis_bridge
+        and "bind_vehicle_capabilities" in chassis_bridge,
+        True,
+        failures,
+    )
     for parameter in ("wheelbase_m", "track_width_m", "wheel_radius_m"):
         check_equal(
             f"lab_action_uses_shared_{parameter}",
