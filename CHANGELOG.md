@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Aligned the Lab URDF's left rear wheel axis with the right so equal positive
+  rear-wheel velocity targets roll both wheels forward.
+
 ### Changed
 
 - Advanced ROS policy runtime and Jetson/Sim2Real utilities now live in this

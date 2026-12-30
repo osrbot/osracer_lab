@@ -244,6 +244,23 @@ def parse_wheel_geometry(urdf_path):
     }
 
 
+def check_lab_drive_axes(urdf_path, failures):
+    # RCCarRWDAction sends the same positive rate to both wheels for forward travel.
+    # In the Lab model both rear joint frames are aligned with base_link (X forward, Z up).
+    root = ET.parse(urdf_path).getroot()
+    for side in ("left", "right"):
+        name = f"{side}_rear_wheel_joint"
+        joint = root.find(f"joint[@name='{name}']")
+        if joint is None or joint.find("parent") is None or joint.find("axis") is None:
+            raise ValueError(f"missing drive joint, parent or axis: {name}")
+        origin = joint.find("origin")
+        rpy = origin.get("rpy", "0 0 0") if origin is not None else "0 0 0"
+        check_equal(f"lab_{name}_parent", joint.find("parent").get("link"), "base_link", failures)
+        check_equal(f"lab_{name}_rpy", tuple(map(float, rpy.split())), (0.0, 0.0, 0.0), failures)
+        axis = tuple(map(float, joint.find("axis").get("xyz", "").split()))
+        check_equal(f"lab_{name}_axis", axis, (0.0, 1.0, 0.0), failures)
+
+
 def nearly_equal_tuple(left, right, tol=1e-9):
     return len(left) == len(right) and all(abs(a - b) <= tol for a, b in zip(left, right))
 
@@ -391,6 +408,7 @@ def main():
             failures,
         )
     osracer_geometry = parse_wheel_geometry(urdf_path)
+    check_lab_drive_axes(lab_urdf_path, failures)
     lab_geometry = parse_wheel_geometry(lab_urdf_path)
     expected_mesh_scale = (
         chassis["wheel_collision_radial_scale"],

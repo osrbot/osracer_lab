@@ -480,7 +480,7 @@
     <child
       link="left_rear_wheel_link" />
     <axis
-      xyz="0 -1 0" />
+      xyz="0 1 0" />
   </joint>
   <link
     name="right_rear_wheel_link">
